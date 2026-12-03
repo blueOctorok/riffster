@@ -460,4 +460,53 @@ void main() {
     expect(back.finished, isTrue);
     expect(back.judgedWholeSong, isFalse);
   });
+
+  test('a trouble spot starts at 70% and climbs after three clean passes', () {
+    final run = PracticeRun(_oneNote())..workOnBars(fromBar: 0, toBar: 0);
+
+    expect(run.speed, PracticeRun.troubleSpeed);
+    expect(run.workingOnTrouble, isTrue);
+    expect(run.loop, const LoopRange(0, 2000));
+
+    // A pass with the note left unplayed is not clean.
+    _oneLoop(run, play: false);
+    expect(run.speed, PracticeRun.troubleSpeed);
+    expect(run.cleanPasses, 0);
+
+    for (var pass = 0; pass < 3; pass++) {
+      _oneLoop(run, play: true);
+    }
+    expect(run.speed, closeTo(0.8, 0.001));
+    expect(run.cleanPasses, 0);
+
+    // Taking the speed back ends the ladder.
+    run.speed = 0.6;
+    expect(run.workingOnTrouble, isFalse);
+  });
+}
+
+/// One note in one bar, so a loop of that bar is a single pluck.
+TabSong _oneNote() {
+  return const TabSong(
+    title: 'One',
+    tempoBpm: 120,
+    notes: [TabNote(timeMs: 0, string: 1, fret: 0, durationMs: 400, midi: 60)],
+  ).withCommonTimeBars();
+}
+
+/// Plays one trip through the trouble-spot loop, or leaves the note.
+void _oneLoop(PracticeRun run, {required bool play}) {
+  final pass = run.loopPass;
+  var plucked = false;
+  var guard = 0;
+  while (run.loopPass == pass && guard < 8000) {
+    run.advance(const Duration(milliseconds: 10));
+    if (play && !plucked && run.positionMs >= 0 && run.loopPass == pass) {
+      run.pluck(60, latencyMs: 0);
+      plucked = true;
+    }
+    guard++;
+  }
+  // The miss is written just after the wrap, once its window has closed.
+  run.advance(const Duration(milliseconds: 40));
 }

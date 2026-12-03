@@ -1,0 +1,26 @@
+The band's recordings
+=====================
+
+Every sound in this folder was cut from a recording its maker gave to
+the public domain under Creative Commons Zero (CC0 1.0):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+CC0 asks for no credit. These people made the recordings, and here it is
+anyway.
+
+Drums (kick, snare1, snare2, hat1, hat2)
+  Big Rusty Drums, by Karoryfer Samples
+  https://github.com/sfzinstruments/karoryfer.big-rusty-drums
+
+Bass (bass28 to bass39)
+  Finger Bass YR, by Andrea Biasior, from the FreePats project
+  https://github.com/freepats/electric-bass-YR
+
+Guitar (guitar40 to guitar75)
+  Emilyguitar, by Karoryfer Samples
+  https://github.com/sfzinstruments/karoryfer.emilyguitar
+
+The number in a file name is the note's MIDI pitch. Each file is one
+note, trimmed, faded, and saved as 16-bit mono at 44.1 kHz by
+tool/make_band_samples.py, which rebuilds this folder from the sources
+above.

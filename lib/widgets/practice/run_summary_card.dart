@@ -11,9 +11,12 @@ import '../../theme/riffster_theme.dart';
 /// in different ways. A wrong note is a fretting problem. An early or
 /// late one is a timing problem.
 class RunSummaryCard extends StatefulWidget {
-  const RunSummaryCard({super.key, required this.run});
+  const RunSummaryCard({super.key, required this.run, this.onTrouble});
 
   final PracticeRun run;
+
+  /// Loops the bars that were missed. Null when the song has no bars.
+  final VoidCallback? onTrouble;
 
   @override
   State<RunSummaryCard> createState() => _RunSummaryCardState();
@@ -65,7 +68,11 @@ class _RunSummaryCardState extends State<RunSummaryCard> {
         child: AnimatedOpacity(
           opacity: shown ? 1 : 0,
           duration: RiffMotion.settle,
-          child: _Card(run: run, onClose: () => setState(() => _closed = true)),
+          child: _Card(
+            run: run,
+            onClose: () => setState(() => _closed = true),
+            onTrouble: widget.onTrouble,
+          ),
         ),
       ),
     );
@@ -73,10 +80,15 @@ class _RunSummaryCardState extends State<RunSummaryCard> {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.run, required this.onClose});
+  const _Card({
+    required this.run,
+    required this.onClose,
+    required this.onTrouble,
+  });
 
   final PracticeRun run;
   final VoidCallback onClose;
+  final VoidCallback? onTrouble;
 
   @override
   Widget build(BuildContext context) {
@@ -134,10 +146,15 @@ class _Card extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              FilledButton(
-                onPressed: run.restart,
-                child: const Text('Again'),
-              ),
+              if (run.missedBars().isNotEmpty && onTrouble != null) ...[
+                FilledButton(
+                  key: const Key('trouble-spots'),
+                  onPressed: onTrouble,
+                  child: const Text('Trouble spots'),
+                ),
+                const SizedBox(width: 8),
+              ],
+              FilledButton(onPressed: run.restart, child: const Text('Again')),
               const SizedBox(width: 8),
               TextButton(onPressed: onClose, child: const Text('Close')),
             ],
@@ -151,20 +168,20 @@ class _Card extends StatelessWidget {
 /// One or two plain sentences on what the numbers mean.
 String _advice(PracticeRun run) {
   final lines = <String>[];
-    final timingMs = run.averageTimingMs;
-    if (timingMs != null) {
-      // Only the part past the circle is worth naming. An average that
-      // lands inside it was on time, even when every note led the centre.
-      final past = timingMs.abs() - onTimeMs;
-      final off = past.round();
-      lines.add(
-        past < 15
-            ? 'Your timing sits on the beat.'
-            : timingMs < 0
-            ? 'You tend to play about $off ms early. Let the note come to the line.'
-            : 'You tend to play about $off ms late. Meet the note sooner.',
-      );
-    }
+  final timingMs = run.averageTimingMs;
+  if (timingMs != null) {
+    // Only the part past the circle is worth naming. An average that
+    // lands inside it was on time, even when every note led the centre.
+    final past = timingMs.abs() - onTimeMs;
+    final off = past.round();
+    lines.add(
+      past < 15
+          ? 'Your timing sits on the beat.'
+          : timingMs < 0
+          ? 'You tend to play about $off ms early. Let the note come to the line.'
+          : 'You tend to play about $off ms late. Meet the note sooner.',
+    );
+  }
   final stray = run.strayNotes;
   if (stray > 0) {
     lines.add(
@@ -174,7 +191,7 @@ String _advice(PracticeRun run) {
     );
   }
   if (lines.isEmpty) lines.add('Nothing was heard on this run.');
-  final missedBars = _barsWithMisses(run);
+  final missedBars = [for (final bar in run.missedBars()) bar + 1];
   if (missedBars.isNotEmpty) {
     lines.add(
       // A long song could miss in dozens of bars. Past a handful, the
@@ -186,21 +203,6 @@ String _advice(PracticeRun run) {
     );
   }
   return lines.join('\n');
-}
-
-/// The bars that hold a missed note, numbered from one the way the
-/// stage numbers them. Empty for a song with no bar lines.
-List<int> _barsWithMisses(PracticeRun run) {
-  final bars = run.song.bars;
-  final missed = <int>{};
-  for (final MapEntry(key: moment, value: mark) in run.marks.entries) {
-    if (mark != ScoreMark.miss) continue;
-    final bar = bars.indexWhere(
-      (bar) => moment.timeMs >= bar.startMs && moment.timeMs < bar.endMs,
-    );
-    if (bar >= 0) missed.add(bar + 1);
-  }
-  return missed.toList()..sort();
 }
 
 class _Count extends StatelessWidget {

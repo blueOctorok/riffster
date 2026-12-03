@@ -73,8 +73,14 @@ class SideRail extends StatelessWidget {
                   onTap: () => onArea(item),
                 ),
               const Spacer(),
-              InstrumentSwitch(selected: instrument, onSelected: onInstrument),
-              const SizedBox(height: 10),
+              // One instrument on offer is nothing to switch between.
+              if (offeredInstruments.length > 1) ...[
+                InstrumentSwitch(
+                  selected: instrument,
+                  onSelected: onInstrument,
+                ),
+                const SizedBox(height: 10),
+              ],
               _InputChip(
                 status: status,
                 level: level,

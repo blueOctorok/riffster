@@ -127,6 +127,13 @@ class PracticeRun extends ChangeNotifier {
 
   static const slowestSpeed = 0.5;
 
+  /// Where a trouble spot starts. Slow enough to fix the bars, and
+  /// still one of the tenths the speed control uses.
+  static const troubleSpeed = 0.7;
+
+  /// Clean trips through the loop before it gets one step faster.
+  static const cleanPassesBeforeFaster = 3;
+
   final frames = FrameSignal();
 
   SongTimeline _timeline;
@@ -135,6 +142,15 @@ class PracticeRun extends ChangeNotifier {
   var _playing = false;
   var _finished = false;
   var _speed = 1.0;
+
+  /// A trouble spot is running: the loop speeds up on its own after
+  /// clean passes. A speed or loop change from the player ends it.
+  var _trouble = false;
+  var _cleanPasses = 0;
+
+  /// True while this run is the one setting the speed and the loop,
+  /// so that does not look like the player cancelling the ladder.
+  var _holdingLadder = false;
   double? _slowestPlayed;
   var _wentBack = false;
   LoopRange? _loop;
@@ -187,6 +203,13 @@ class PracticeRun extends ChangeNotifier {
   bool get finished => _finished;
 
   double get speed => _speed;
+
+  /// True while missed bars are looping and the speed can still climb.
+  bool get workingOnTrouble => _trouble;
+
+  /// Clean trips through the current trouble spot since the last miss
+  /// or the last speed step.
+  int get cleanPasses => _cleanPasses;
 
   /// The speed this run's score belongs to: the slowest the song has
   /// been played since the score was cleared. A run that was slowed for
@@ -351,8 +374,79 @@ class PracticeRun extends ChangeNotifier {
   set speed(double value) {
     final next = value.clamp(slowestSpeed, 1.0).toDouble();
     if (next == _speed) return;
+    // The ladder sets the speed itself. Any other change is the player
+    // taking the speed back, and the ladder stops.
+    if (!_holdingLadder) _stopTrouble();
     _speed = next;
     _changed();
+  }
+
+  /// Loops [fromBar] through [toBar] at 70 percent and plays it.
+  ///
+  /// Both bars are counted from zero. After every three passes with
+  /// no miss, the speed goes up one tenth, until it is back at full.
+  /// A miss starts that count over. Early and late still count as
+  /// played: the ladder is about the notes that were missed.
+  void workOnBars({required int fromBar, required int toBar}) {
+    final bars = song.bars;
+    if (bars.isEmpty) return;
+    final from = fromBar.clamp(0, bars.length - 1);
+    final to = toBar.clamp(from, bars.length - 1);
+    _trouble = true;
+    _cleanPasses = 0;
+    _holdingLadder = true;
+    speed = troubleSpeed;
+    loop = LoopRange(bars[from].startMs, bars[to].endMs);
+    _holdingLadder = false;
+    restart();
+  }
+
+  /// Bars that hold a miss, counted from zero. Empty when the song
+  /// has no bar lines, or nothing was missed.
+  List<int> missedBars() {
+    final bars = song.bars;
+    final missed = <int>{};
+    for (final MapEntry(key: moment, value: mark) in _marks.entries) {
+      if (mark != ScoreMark.miss) continue;
+      final bar = bars.indexWhere(
+        (bar) => moment.timeMs >= bar.startMs && moment.timeMs < bar.endMs,
+      );
+      if (bar >= 0) missed.add(bar);
+    }
+    return missed.toList()..sort();
+  }
+
+  void _stopTrouble() {
+    _trouble = false;
+    _cleanPasses = 0;
+  }
+
+  /// The pass that just finished is in [_lastPassMarks]. Three clean
+  /// ones buy the next tenth of speed.
+  void _reviewPass() {
+    if (!_trouble) return;
+    if (!_passWasClean()) {
+      _cleanPasses = 0;
+      return;
+    }
+    _cleanPasses++;
+    if (_cleanPasses < cleanPassesBeforeFaster || _speed >= 1) return;
+    _cleanPasses = 0;
+    _holdingLadder = true;
+    nudgeSpeed(1);
+    _holdingLadder = false;
+  }
+
+  bool _passWasClean() {
+    final loop = _loop;
+    if (loop == null) return false;
+    var any = false;
+    for (final moment in _timeline.moments) {
+      if (!loop.holds(moment.timeMs)) continue;
+      any = true;
+      if (!isPlayed(_lastPassMarks[moment])) return false;
+    }
+    return any;
   }
 
   /// Moves the speed by tenths: 1 is one step faster, -1 one slower.
@@ -366,6 +460,7 @@ class PracticeRun extends ChangeNotifier {
   /// A playhead that is outside the new loop goes to the loop's count.
   set loop(LoopRange? range) {
     if (range == _loop) return;
+    if (!_holdingLadder) _stopTrouble();
     _loop = range;
     _loopPass = 0;
     _tailSweepIndex = null;
@@ -437,6 +532,8 @@ class PracticeRun extends ChangeNotifier {
             next >= _timeline.moments.length ||
             _timeline.moments[next].timeMs >= loop.endMs;
         _tailSweepIndex = done ? null : next;
+        // The sweep writes the last misses. Only then is the pass complete.
+        if (done) _reviewPass();
       }
     }
     _sweepIndex = _sweep(

@@ -1,3 +1,4 @@
+import '../models/band_chart.dart';
 import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
 import '../models/tab_note.dart';
@@ -117,6 +118,9 @@ TabSong practiceDrill({
     tempoBpm: tempoBpm,
     instrument: instrument,
     notes: notes,
+    // A power chord is a root and a fifth with no major or minor in
+    // it, so it sits under any drill, even one that walks every fret.
+    band: BandChart(feel: BandFeel.rock, chords: '${pitchNames[pitchClass]}5'),
   ).withCommonTimeBars();
 }
 

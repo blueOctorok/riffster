@@ -38,16 +38,16 @@ Built on 2026-11-11. The boxes still open need a bass plugged in.
 - [x] Tests with made-up waves: low E reads E1 under a louder overtone, two back-to-back notes give two plucks, pluck time within 10 ms.
 - [x] A debug-only Record clip button saves what the cable heard, with the notes on the stage as its written answer. A test scores the detector against every clip and fails if one is heard worse than before.
 - [x] Record the clips on the user's bass, 2026-11-13, one clip each: open strings `E1 A1 D2 G2` (`bass-1794546404`), 12th fret `E2 A2 D3 G3` (`bass-1794546420`), the warm-up slowly (`bass-1794546454`), the warm-up fast (`bass-1794546493`). The first two answers were rewritten, because the recorder had copied the warm-up off the stage. The D string was about 60 cents flat on all four takes, measured outside the app, so its notes are written in the answers as what sounded: `C#2`, `C#3`, and `D#2`. Scores kept in `test/clips/best.json`: 1, 3, 2, and 18 mistakes. What is left is the listener's: a ringing note on the fast line is counted again, and the 12th-fret E is counted twice.
-- [ ] Tune the D string up with the tuner in the input panel. After that, four fresh takes would test the listener better than these, which have notes sitting on the border between two names. Not urgent.
+- [x] Dropped 2026-12-03. Fresh bass takes will not happen. The bass was sold. The clips already on disk stay the bass record.
 - [x] An open input that sends no sound is reopened every four seconds until it does, and the status line says no sound is arriving. Found on 2026-11-12 when a whole take was recorded with nothing heard.
 - [ ] Find what refused exclusive mode when that window opened, and why the shared fallback then gave no sound. Neither is known.
 - [x] The download zip was rebuilt on 2026-11-13 with the silent-input fix and Stage 3. Replaced later the same day by the Stage 4 build.
 - [ ] Tune the two detector thresholds (`_floor`, `_jump` in `pluck_detector.dart`) against those clips.
 - [ ] The detector runs off the screen thread. Left on the main thread on purpose: it measured 1 to 20 ms of work per second of sound. Move it only if the performance overlay shows dropped frames. Waiting on the user's OK for this change of plan.
-- [ ] On the bass, once the D string is tuned: open E, A, D, G and fret 12 on each show the right name. In the clips E, A, and G already do.
+- [x] Dropped 2026-12-03. The open-string and 12th-fret check on a bass will not happen. The bass was sold. E, A, and G are already in the clips.
 - [x] Timing check: eight notes along with a click, and the measured delay is stored per input. Scoring uses it in place of the guessed 20, 35, and 50 ms. The countdown gets the same click.
 - [ ] The click is heard on the exclusive path and on the shared path. So far it has only compiled.
-- [ ] The timing check is run on the real bass, and a note played on the click then reads "On the beat".
+- [ ] The timing check is run on the guitar, and a note played on the click then reads "On the beat". The bass check was dropped 2026-12-03. The bass was sold.
 - [x] A small gauge in the feedback strip shows how many milliseconds early or late the last pluck was. Approved 2026-11-11.
 - [ ] Decide whether the count-in click needs an off switch.
 
@@ -64,7 +64,7 @@ Built on 2026-11-13. Not yet approved by the user.
 - [x] The tuner was used on the real bass, 2026-11-13: E, A, and G tuned fine. On D the needle did not move, because the dial stopped at 50 cents and the string was 57 flat. The dial now reaches a semitone each way and has no needle when nothing is heard.
 - [x] The user tuned with the wider dial on 2026-11-13: "it is working so well".
 - [ ] Decide whether the areas that are not built should show on the rail as SOON, or stay hidden until they are. Showing them follows the plan. Hiding them is one line.
-- [ ] Days in a row and minutes played go on Home in Stage 5. Until then the lower half of Home is empty.
+- [x] Days in a row and minutes played go on Home in Stage 5. The line sits under the greeting. Built 2026-11-15.
 
 ### Stage 4: Songs, melody on bass, Library
 
@@ -72,30 +72,36 @@ Built on 2026-11-13. Not yet approved by the user.
 - [x] The reader also sends tuning, and every note of every part. The part picker sorts by instrument. A 5-string part is listed as not supported yet. Built 2026-11-13.
 - [x] Shared code that places a list of pitches on the neck with the least hand movement, with tests: `lib/music/place_on_neck.dart`. Built 2026-11-13.
 - [x] Melody on bass from the user's own file: any part, moved by whole octaves, a chord becomes its top note, Low or High. Built 2026-11-13.
-- [ ] The user opens one of their own files on bass, picks a part as a melody both ways, and says how the fingering feels.
-- [ ] After that: decide whether the placer should look at the time between notes. Today a slow line and a fast one get the same fingering.
+- [x] Dropped 2026-12-03. A bass play of a real file will not happen. The bass was sold. Judge fingering on guitar instead.
+- [ ] Decide whether the placer should look at the time between notes, after a real guitar line has been played. Today a slow line and a fast one get the same fingering.
 - [ ] Decide whether Low and High should also be a switch on the stage. Today it is chosen in the picker, so changing it means opening the file again.
 - [x] The download zip was rebuilt on 2026-11-13 with Stage 4. Replaced later the same day by the Stage 5 build. The page says 13 November 2026, 14 MB.
 - [x] Library: one JSON file per song of yours under `<appSupport>/library/`, scores for all songs in one `scores.json`, best on-time percent kept per speed. A part opened from a file is saved by itself, with Remove on the card. A score counts only when the run judged every note and never went back; it is filed under the slowest speed used. Settled with the user 2026-11-13. Built the same day.
 - [x] Riffster originals: 12 bass riffs and 3 bass melodies in `lib/data/originals.dart`, written as riff text and placed by the placer. Built 2026-11-13.
 - [x] Old tunes: Ode to Joy, Amazing Grace (3/4), Greensleeves (3/4), same file. Built 2026-11-13.
-- [ ] The user judges the originals and old tunes on the bass.
+- [x] Dropped 2026-12-03. The originals and old tunes will not be judged on a bass. The bass was sold.
 - [ ] Optional later: a "new best at this speed" line on the end-of-run card.
 
 ### Stage 5: Practice
 
-Scales and arpeggios are under way. Stay on the current model until the drum groove. Switch to Claude Fable 5.2 for that item only, then switch back. Switch to Fable again for all of Stage 8.
+Everything here is built. The band took the drum groove's place and was built on Claude Fable 5.2. Switch to Fable again for all of Stage 8.
 
 - [x] Scales by rule, one octave up and back down, placed on the neck and played as a scored run. Major, minor, both pentatonics, and blues. Practice opens from the rail. Built 2026-11-13.
 - [x] Arpeggios the same way, on the same screen: major, minor, 7, maj7, m7. Built 2026-11-13.
 - [x] The download zip was rebuilt the same day with Practice. Replaced on 2026-11-14 by the drills build. The page says 14 November 2026, 14 MB.
 - [x] Drills with knobs: key, length, note value, difficulty. Six exercises on a Drills page next to the scales. Built 2026-11-14 and packed into the download the same day.
-- [ ] Find the note.
-- [ ] Trouble spots: one tap loops the bars with misses at 70 percent and steps the speed up after three clean passes.
-- [ ] Days in a row and minutes played on Home. No trophies.
-- [ ] **Switch to Claude Fable 5.2 before starting this, then switch back.** Drum groove made in code and mixed in the native audio thread. The playhead follows the audio clock. Muted when the room mic is the source.
+- [x] Find the note. The app names a pitch, Anywhere accepts any octave, This octave wants that exact pitch. Built 2026-11-15. In the 3 December 2026 download.
+- [x] Trouble spots: one tap loops the bars with misses at 70 percent and steps the speed up after three clean passes. Built 2026-11-15. In the 3 December 2026 download.
+- [x] Days in a row and minutes played on Home. No trophies. Built 2026-11-15. In the 3 December 2026 download.
+- [x] The band, in place of the drum groove: drums, bass, and a second guitar behind every song that ships and every practice line. A Band button and a Rhythm / Lead switch on the stage. Mixed on the native audio thread, and the playhead follows that clock. Silent on the room mic. Built 2026-12-03 and packed into the download the same day. The page says 3 December 2026, 18 MB.
+- [x] Bass hidden: guitar is the only instrument offered. No first-launch question and no switch on the rail. The bass code and tests stay. Done 2026-12-03.
+- [ ] The owner listens to the band on the cable and says what is wrong: each member's level, the feel of each groove, any chord that sounds wrong, and whether the notes on screen stay with the sound.
+- [ ] Decide after listening: a band volume knob, the band on the shared Windows path and with nothing plugged in, and guitar notes recorded on the owner's own guitar.
+- [ ] The website still describes a bass app. Decide what it should say now.
 
 ### Stage 6: Build for bass
+
+Paused 2026-12-03. The bass was sold. Do not start this until someone can play a bass.
 
 - [ ] The lane accepts a grip, a single note, a pattern, or a rest. Guitar chord behaviour and tests do not change.
 - [ ] Clickable bass neck, frets 0 to 12, with note names.
@@ -118,7 +124,11 @@ Scales and arpeggios are under way. Stay on the current model until the drum gro
 
 ### Stage 9: Guitar gets the same areas
 
-- [ ] Practice, the neck in Build, and Create work for guitar.
+Next, as of 2026-12-03. This is the instrument the owner can play.
+
+- [x] Practice follows the instrument's tuning, and the Library ships the same songs one octave higher for guitar. Built 2026-12-03.
+- [ ] The neck in Build. The chord book is already there.
+- [ ] Create. That is Stage 7.
 
 ## Done
 
@@ -196,7 +206,7 @@ The domain `riffster.xyz` is already registered at Namecheap. The page lives in 
 - [ ] Decide whether the page should take an email address for "tell me when the phone app is out". It needs somewhere to keep the addresses.
 - [ ] A picture for link previews (the image a link shows when it is pasted into a message). The dog mark is ready to go on it.
 - [x] The dog mark is the Windows icon, the browser tab icon, and sits with the name in the app and on the site (2026-11-12). `tool/brand/make_brand.py` rebuilds every icon file from the two drawings beside it.
-- [x] The Windows build is a zip of the whole release folder, `riffster-site/public/Riffster-windows.zip`, dated 14 November 2026. Repacked on the 12th with the 120 ms timing and the rings, then the timing settings, then the dog icon, on the 13th with the shell and then Practice, and on the 14th with the drills. An app change is not in the download until this zip is rebuilt and pushed.
+- [x] The Windows build is a zip of the whole release folder, `riffster-site/public/Riffster-windows.zip`, dated 3 December 2026, 18 MB. Repacked on the 12th with the 120 ms timing and the rings, then the timing settings, then the dog icon, on the 13th with the shell and then Practice, on the 14th with the drills, and on 3 December with the band, Find the note, trouble spots, and days on Home. An app change is not in the download until this zip is rebuilt and pushed.
 - [x] Deployed to https://riffster-site.vercel.app on Pace Projects, 2026-11-12. The framework has to be Next.js. A new project was guessed as a plain file site, which served the zip and lost the page.
 - [x] Namecheap DNS pointed at Vercel on 2026-11-12. A `@` `216.150.1.1`, A `@` `216.150.16.1`, and CNAME `www` `f9f16c33a1c708b9.vercel-dns-016.com`. `www` redirects to the bare domain. Public DNS already returns the site. A network that still shows the parking page is holding the old answer.
 

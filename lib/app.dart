@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'data/library_store.dart';
 import 'data/settings_store.dart';
+import 'models/instrument.dart';
 import 'screens/app_shell.dart';
 import 'screens/instrument_chooser.dart';
 import 'theme/riffster_theme.dart';
@@ -24,8 +25,9 @@ class _RiffsterAppState extends State<RiffsterApp> {
       title: 'Riffster',
       debugShowCheckedModeBanner: false,
       theme: riffsterTheme(),
-      // The very first launch asks which instrument. After that the
-      // answer is on disk and the app opens on Home.
+      // The very first launch asks which instrument, when there is more
+      // than one to offer. After that the answer is on disk and the app
+      // opens on Home.
       // A cross-fade shows a little of whatever is behind the two
       // screens while both are half see-through. With nothing there,
       // that is black, and the fade dips dark in the middle. The room
@@ -34,7 +36,7 @@ class _RiffsterAppState extends State<RiffsterApp> {
         color: RiffColors.room,
         child: AnimatedSwitcher(
           duration: RiffMotion.slide,
-          child: store.instrument == null
+          child: store.instrument == null && offeredInstruments.length > 1
               ? InstrumentChooser(
                   onChosen: (instrument) {
                     setState(() => store.instrument = instrument);

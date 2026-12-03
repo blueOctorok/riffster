@@ -1,3 +1,4 @@
+import '../models/band_chart.dart';
 import '../models/instrument.dart';
 import '../models/tab_song.dart';
 import 'place_on_neck.dart';
@@ -24,21 +25,32 @@ const pitchNames = [
 /// The list stops before the octave. [practiceLine] adds the octave,
 /// then walks back down, so the top note is played once.
 enum LineKind {
-  major(label: 'Major', scale: true, steps: [0, 2, 4, 5, 7, 9, 11]),
-  minor(label: 'Minor', scale: true, steps: [0, 2, 3, 5, 7, 8, 10]),
-  majorPentatonic(label: 'Maj pent', scale: true, steps: [0, 2, 4, 7, 9]),
-  minorPentatonic(label: 'Min pent', scale: true, steps: [0, 3, 5, 7, 10]),
-  blues(label: 'Blues', scale: true, steps: [0, 3, 5, 6, 7, 10]),
-  majorArpeggio(label: 'Major', scale: false, steps: [0, 4, 7]),
-  minorArpeggio(label: 'Minor', scale: false, steps: [0, 3, 7]),
-  dominant7(label: '7', scale: false, steps: [0, 4, 7, 10]),
-  major7(label: 'Maj7', scale: false, steps: [0, 4, 7, 11]),
-  minor7(label: 'm7', scale: false, steps: [0, 3, 7, 10]);
+  major(label: 'Major', scale: true, steps: [0, 2, 4, 5, 7, 9, 11], chord: ''),
+  minor(label: 'Minor', scale: true, steps: [0, 2, 3, 5, 7, 8, 10], chord: 'm'),
+  majorPentatonic(
+    label: 'Maj pent',
+    scale: true,
+    steps: [0, 2, 4, 7, 9],
+    chord: '',
+  ),
+  minorPentatonic(
+    label: 'Min pent',
+    scale: true,
+    steps: [0, 3, 5, 7, 10],
+    chord: 'm',
+  ),
+  blues(label: 'Blues', scale: true, steps: [0, 3, 5, 6, 7, 10], chord: '7'),
+  majorArpeggio(label: 'Major', scale: false, steps: [0, 4, 7], chord: ''),
+  minorArpeggio(label: 'Minor', scale: false, steps: [0, 3, 7], chord: 'm'),
+  dominant7(label: '7', scale: false, steps: [0, 4, 7, 10], chord: '7'),
+  major7(label: 'Maj7', scale: false, steps: [0, 4, 7, 11], chord: 'maj7'),
+  minor7(label: 'm7', scale: false, steps: [0, 3, 7, 10], chord: 'm7');
 
   const LineKind({
     required this.label,
     required this.scale,
     required this.steps,
+    required this.chord,
   });
 
   /// The word on the chip.
@@ -50,6 +62,11 @@ enum LineKind {
 
   /// Semitones above the root, not including the octave.
   final List<int> steps;
+
+  /// The chord the band holds under this line, as the letters that
+  /// follow the root: nothing for major, `m`, `7`. A blues scale sits
+  /// over a 7 chord, which is the sound of a blues.
+  final String chord;
 
   static final scales = [
     for (final kind in values)
@@ -106,6 +123,11 @@ TabSong practiceLine({
     title: kind.titleFor(pitchClass),
     tempoBpm: tempoBpm,
     instrument: instrument,
+    // One chord all the way through, on the line's own root.
+    band: BandChart(
+      feel: BandFeel.rock,
+      chords: '${pitchNames[pitchClass]}${kind.chord}',
+    ),
     notes: assignPositionFingers(
       placeOnNeck(pitches, instrument: instrument),
       instrument: instrument,

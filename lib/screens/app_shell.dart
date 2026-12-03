@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../audio/band_player.dart';
 import '../audio/clip_recorder.dart';
 import '../audio/guitar_ear.dart';
 import '../audio/pitch.dart';
@@ -14,12 +15,15 @@ import '../data/library_store.dart';
 import '../data/settings_store.dart';
 import '../import/guitar_pro_reader.dart';
 import '../import/open_guitar_pro.dart';
+import '../models/band_chart.dart';
 import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
 import '../models/tab_song.dart';
+import '../music/band.dart';
 import '../music/chord_catalog.dart';
 import '../music/chord_lane.dart';
 import '../music/drill_line.dart';
+import '../music/find_note.dart';
 import '../music/scale_line.dart';
 import '../music/practice_run.dart';
 import '../theme/neck_theme.dart';
@@ -28,7 +32,9 @@ import '../widgets/chord_lane_bar.dart';
 import '../widgets/chord_palette.dart';
 import '../widgets/chord_picker.dart';
 import '../widgets/finger_colors.dart';
+import '../widgets/practice/band_controls.dart';
 import '../widgets/practice/drill_choices.dart';
+import '../widgets/practice/find_note_view.dart';
 import '../widgets/practice/line_choices.dart';
 import '../widgets/practice/feedback_strip.dart';
 import '../widgets/practice/run_summary_card.dart';
@@ -46,8 +52,8 @@ import 'library_area.dart';
 /// The frame around every area of the app: the rail down the left, the
 /// area you are in beside it, and the input panel that slides over it.
 ///
-/// The shell owns the things with a lifetime: the two runs, the frame
-/// timer, and the audio input. They outlive any one area, so a song
+/// The shell owns the things with a lifetime: the three runs, the frame
+/// timer, the audio input, and the band. They outlive any one area, so a song
 /// keeps its place while you look at Home, and the input stays open
 /// wherever you are. The shell hands them to widgets that listen for
 /// themselves, so a frame of animation or a jump of the level meter
@@ -66,7 +72,20 @@ class _AppShellState extends State<AppShell>
     with SingleTickerProviderStateMixin {
   final _reader = GuitarProReader();
   final _ear = GuitarEar();
+  final _band = BandPlayer();
   late final Ticker _ticker;
+
+  /// True while the frame timer is moving the run. A run tells its
+  /// listeners about changes it makes to itself in the middle of a
+  /// frame, such as wrapping a loop. The band is brought up to date once
+  /// the frame is over, and not halfway through it.
+  var _ticking = false;
+
+  /// The band's part, and the song and seat it was worked out for, so
+  /// it is worked out once a song and not once a frame.
+  TabSong? _bandSong;
+  BandSeat? _bandSeat;
+  List<BandNote> _bandNotes = const [];
 
   /// The song, the chord lane, and the practice line each keep their
   /// own run. Leaving one and coming back finds its place, its marks,
@@ -80,6 +99,7 @@ class _AppShellState extends State<AppShell>
   var _pitchClass = 4;
   var _lineKind = LineKind.major;
   var _practicePage = PracticePage.scales;
+  late final FindNote _find;
   var _drillKind = DrillKind.fingerWarmup;
   var _drillBars = DrillBars.four;
   var _noteValue = NoteValue.eighth;
@@ -147,12 +167,16 @@ class _AppShellState extends State<AppShell>
   SettingsStore get _store => widget.store;
   LibraryStore get _library => widget.library;
 
-  /// Only Songs and Build have a stage. Nothing can be played or
-  /// looped anywhere else.
+  /// Find the note has no scrolling song, so the play keys stay quiet.
+  bool get _finding => _practicing && _practicePage == PracticePage.find;
+
+  /// Only Songs, Build, and a scrolling Practice page have a stage.
+  /// Nothing can be played or looped anywhere else.
   bool get _onStage =>
-      _area == AppArea.songs ||
-      _area == AppArea.build ||
-      _area == AppArea.practice;
+      !_finding &&
+      (_area == AppArea.songs ||
+          _area == AppArea.build ||
+          _area == AppArea.practice);
 
   bool get _canPlay {
     return _onStage && !_opening && _run.timeline.moments.isNotEmpty;
@@ -170,16 +194,23 @@ class _AppShellState extends State<AppShell>
   @override
   void initState() {
     super.initState();
-    final instrument = _store.instrument ?? Instrument.bass;
+    final instrument = _store.instrument ?? offeredInstruments.first;
     _songRun = PracticeRun(warmUpFor(instrument));
     _practiceRun = PracticeRun(_practiceSong(instrument));
+    _find = FindNote(instrument: instrument);
     _ticker = createTicker(_onTick);
     _songRun.addListener(_syncTicker);
     _songRun.addListener(_keepBestScore);
     _laneRun.addListener(_syncTicker);
     _practiceRun.addListener(_syncTicker);
+    for (final run in [_songRun, _laneRun, _practiceRun]) {
+      run.addListener(_syncBand);
+    }
     // Widget tests must not open the microphone or the speaker.
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    // A recording that will not load leaves the band silent. The stage
+    // still works.
+    _band.loadSamples().then((_) => _syncBand(), onError: (Object _) {});
     _ear.instrument = _run.song.instrument;
     _ear.onPluck = _onPluck;
     _ear.onSound = _clips?.add;
@@ -202,14 +233,17 @@ class _AppShellState extends State<AppShell>
 
   @override
   void dispose() {
+    _store.flush();
     _guitarWatch?.cancel();
     _ticker.dispose();
     _songRun.dispose();
     _laneRun.dispose();
     _practiceRun.dispose();
+    _find.dispose();
     _level.dispose();
     _tone.dispose();
     _reader.dispose();
+    _band.dispose();
     _ear.dispose();
     super.dispose();
   }
@@ -220,8 +254,24 @@ class _AppShellState extends State<AppShell>
     _sinceFrame
       ..reset()
       ..start();
-    _run.advance(step);
-    _clickOnCountBeat();
+    final run = _run;
+    // While the band plays, the frame is stretched or squeezed a hair
+    // so the stage stays on the band's clock.
+    final bent = step + _band.nudge(run, step);
+    _ticking = true;
+    run.advance(bent.isNegative ? Duration.zero : bent);
+    _ticking = false;
+    _band.stepped(run);
+    _syncBand();
+    // The band clicks its own count-in, in time with its first note.
+    if (!_band.playing) _clickOnCountBeat();
+    // A stalled frame, or the machine waking, is not practice.
+    if (_run.playing) {
+      final played = step > const Duration(seconds: 1)
+          ? const Duration(seconds: 1)
+          : step;
+      _store.addPractice(played);
+    }
   }
 
   /// The frame timer runs only while something is moving. A still
@@ -235,6 +285,40 @@ class _AppShellState extends State<AppShell>
     } else {
       _ticker.stop();
     }
+  }
+
+  /// Makes the band do what the run on the stage is doing.
+  void _syncBand() {
+    if (_ticking) return;
+    _band.mirror(_run, _bandPart());
+  }
+
+  /// The band's part for the song on the stage. Empty when the band is
+  /// switched off, the song has none, or the input cannot carry it.
+  List<BandNote> _bandPart() {
+    if (!_store.bandOn || _bandSilentBecause != null) return const [];
+    final song = _run.song;
+    final seat = _store.seat;
+    if (!identical(song, _bandSong) || seat != _bandSeat) {
+      _bandSong = song;
+      _bandSeat = seat;
+      _bandNotes = bandFor(song, seat: seat);
+    }
+    return _bandNotes;
+  }
+
+  /// Why the band cannot be heard, or null when it can.
+  ///
+  /// The band is mixed on the audio thread that owns the speakers, and
+  /// that thread only runs while a guitar cable is open on its own. The
+  /// room mic is the one input that must never get a band: the mic
+  /// would hear the speakers, and the notes would be scored against it.
+  String? get _bandSilentBecause {
+    final input = _input;
+    if (input != null && input.exclusive) return null;
+    if (input?.active == EarSource.mic) return 'Quiet on the room mic';
+    if (input?.isGuitar ?? false) return 'Not on this input yet';
+    return 'Plug in to hear it';
   }
 
   /// Gives the Library the score of a song that has just been played
@@ -265,6 +349,10 @@ class _AppShellState extends State<AppShell>
 
   void _onPluck(int? midi, double agoMs) {
     if (!mounted) return;
+    if (_finding) {
+      _find.play(midi);
+      return;
+    }
     // Three delays, all in real milliseconds. The cable and Windows
     // hold the sound for a while: measured by the timing check, or
     // else guessed. The detector then took [agoMs] to name the note.
@@ -328,6 +416,7 @@ class _AppShellState extends State<AppShell>
       _input = status;
       _speakerOn = status.isGuitar && status.speakerReady;
     });
+    _syncBand();
   }
 
   /// Runs something that closes and reopens the input, and shows
@@ -440,9 +529,22 @@ class _AppShellState extends State<AppShell>
     _store.instrument = instrument;
     _loadSong(warmUpFor(instrument));
     _loadPractice();
+    _find.setInstrument(instrument);
     // The chord book is guitar shapes, so a switch to bass while it is
     // open has nowhere to stay.
     if (!_area.readyFor(instrument)) _go(AppArea.songs);
+  }
+
+  /// Loops from the first missed bar through the last, at 70 percent.
+  /// The run speeds itself up after clean passes.
+  void _troubleSpots() {
+    final bars = _run.missedBars();
+    if (bars.isEmpty || !_onStage) return;
+    setState(() {
+      _loopFromBar = bars.first;
+      _loopToBar = bars.last;
+    });
+    _run.workOnBars(fromBar: bars.first, toBar: bars.last);
   }
 
   void _toggleLoop() {
@@ -644,6 +746,8 @@ class _AppShellState extends State<AppShell>
   Widget _home() {
     return HomeArea(
       song: _songRun.song,
+      days: _store.streakDays,
+      minutes: _store.practiceMinutes,
       onStage: () => _go(AppArea.songs),
       onOpenFile: _opening ? null : _open,
       onArea: _go,
@@ -693,7 +797,35 @@ class _AppShellState extends State<AppShell>
 
   /// The stage and everything around it. Songs and Build share it:
   /// Build adds the chord book above the stage and plays the lane.
+  Widget _practiceSwitch() {
+    return PracticePageSwitch(
+      page: _practicePage,
+      onPage: (page) {
+        // A scale left running would keep scrolling under Find.
+        if (page == PracticePage.find) _practiceRun.pause();
+        setState(() => _practicePage = page);
+        if (page != PracticePage.find) _loadPractice();
+      },
+    );
+  }
+
+  /// A named note, with no stage under it. The played pitch is the answer.
+  Widget _findPage() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _practiceSwitch(),
+          const SizedBox(height: 28),
+          FindNoteView(session: _find),
+        ],
+      ),
+    );
+  }
+
   Widget _stagePage() {
+    if (_finding) return _findPage();
     final run = _run;
     final song = run.song;
     return SingleChildScrollView(
@@ -717,13 +849,7 @@ class _AppShellState extends State<AppShell>
           ),
           const SizedBox(height: 16),
           if (_practicing) ...[
-            PracticePageSwitch(
-              page: _practicePage,
-              onPage: (page) {
-                setState(() => _practicePage = page);
-                _loadPractice();
-              },
-            ),
+            _practiceSwitch(),
             const SizedBox(height: 14),
             if (_practicePage == PracticePage.scales)
               LineChoices(
@@ -777,6 +903,25 @@ class _AppShellState extends State<AppShell>
             children: [
               const _FingerLegend(),
               const Spacer(),
+              if (song.band != null) ...[
+                BandControls(
+                  on: _store.bandOn,
+                  onChanged: (on) {
+                    setState(() => _store.bandOn = on);
+                    _syncBand();
+                  },
+                  // A bass player has no second part to choose between.
+                  seat: song.instrument == Instrument.guitar
+                      ? _store.seat
+                      : null,
+                  onSeat: (seat) {
+                    setState(() => _store.seat = seat);
+                    _syncBand();
+                  },
+                  silentBecause: _bandSilentBecause,
+                ),
+                const SizedBox(width: 12),
+              ],
               _NeckPicker(
                 selected: _store.neck,
                 onSelected: (neck) => setState(() => _store.neck = neck),
@@ -837,7 +982,9 @@ class _AppShellState extends State<AppShell>
           top: 0,
           bottom: 0,
           right: 28,
-          child: Center(child: RunSummaryCard(run: run)),
+          child: Center(
+            child: RunSummaryCard(run: run, onTrouble: _troubleSpots),
+          ),
         ),
       ],
     );

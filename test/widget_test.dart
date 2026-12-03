@@ -5,11 +5,14 @@ import 'package:riffster/app.dart';
 import 'package:riffster/data/library_item.dart';
 import 'package:riffster/data/library_store.dart';
 import 'package:riffster/data/settings_store.dart';
+import 'package:riffster/models/band_chart.dart';
 import 'package:riffster/models/instrument.dart';
 import 'package:riffster/models/tab_note.dart';
 import 'package:riffster/models/tab_song.dart';
 import 'package:riffster/music/practice_run.dart';
+import 'package:riffster/screens/instrument_chooser.dart';
 import 'package:riffster/theme/neck_theme.dart';
+import 'package:riffster/theme/riffster_theme.dart';
 import 'package:riffster/widgets/shell/app_area.dart';
 import 'package:riffster/widgets/stage/stage_view.dart';
 
@@ -59,19 +62,42 @@ StageView _stage(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('the first launch asks which instrument, then remembers', (
+  testWidgets('with one instrument on offer, the first launch asks nothing', (
     tester,
   ) async {
-    final store = await _open(tester, instrument: null);
+    await _open(tester, instrument: null);
+
+    expect(find.text('What are you playing?'), findsNothing);
+    expect(find.text('What are we playing today?'), findsOneWidget);
+    expect(find.text('100 bpm · Guitar'), findsOneWidget);
+    // Nothing to switch between, so the rail has no switch.
+    expect(find.byKey(const Key('instrument-guitar')), findsNothing);
+    expect(find.byKey(const Key('instrument-bass')), findsNothing);
+  });
+
+  testWidgets('the first-launch question hands back the card that is pressed', (
+    tester,
+  ) async {
+    await tester.runAsync(loadAppFonts);
+    Instrument? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: riffsterTheme(),
+        home: InstrumentChooser(onChosen: (instrument) => chosen = instrument),
+      ),
+    );
 
     expect(find.text('What are you playing?'), findsOneWidget);
-    expect(find.text('Warm-up'), findsNothing);
-
     await tester.tap(find.byKey(const Key('choose-bass')));
-    await tester.pumpAndSettle();
+    expect(chosen, Instrument.bass);
+  });
+
+  testWidgets('a bass still gets its own warm-up and its own stage', (
+    tester,
+  ) async {
+    await _open(tester, instrument: Instrument.bass, area: AppArea.home);
 
     // Home, with the bass warm-up waiting on the stage.
-    expect(store.instrument, Instrument.bass);
     expect(find.text('What are we playing today?'), findsOneWidget);
     expect(find.text('Warm-up'), findsOneWidget);
     expect(find.text('100 bpm · Bass'), findsOneWidget);
@@ -171,6 +197,46 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('Trouble spots loops the missed bars at 70%', (tester) async {
+    await _open(tester, instrument: Instrument.bass);
+    final run = _stage(tester).run;
+    final moments = run.timeline.moments;
+
+    run.play();
+    var next = 0;
+    while (!run.finished) {
+      run.advance(const Duration(milliseconds: 10));
+      if (next < 4 && run.positionMs >= moments[next].timeMs) {
+        run.pluck(moments[next].notes.first.midi, latencyMs: 0);
+        next++;
+      }
+    }
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('trouble-spots')));
+    await tester.pump();
+
+    expect(run.speed, closeTo(0.7, 0.001));
+    expect(run.workingOnTrouble, isTrue);
+    expect(run.playing, isTrue);
+    expect(run.loop, isNotNull);
+    expect(find.byKey(const Key('run-summary')).hitTestable(), findsNothing);
+  });
+
+  testWidgets('Home shows the days and the minutes', (tester) async {
+    final store = await _open(
+      tester,
+      instrument: Instrument.bass,
+      area: AppArea.home,
+    );
+    expect(find.text('0 days in a row · 0 minutes'), findsOneWidget);
+
+    store.addPractice(const Duration(minutes: 2));
+    await _go(tester, AppArea.songs);
+    await _go(tester, AppArea.home);
+    expect(find.text('1 day in a row · 2 minutes'), findsOneWidget);
+  });
+
   testWidgets('the keys drive the run: space, speed, and loop', (tester) async {
     await _open(tester);
     final run = _stage(tester).run;
@@ -238,19 +304,33 @@ void main() {
     expect(_stage(tester).run.positionMs, greaterThan(1000));
   });
 
-  testWidgets('switching instrument swaps the warm-up and the strings', (
+  testWidgets('the band can be switched off, and a guitar picks its part', (
     tester,
   ) async {
     final store = await _open(tester);
-    expect(_stage(tester).run.song.instrument, Instrument.guitar);
 
-    await tester.tap(find.byKey(const Key('instrument-bass')));
+    // Nothing is plugged in under test, and the stage says so.
+    expect(find.text('Plug in to hear it'), findsOneWidget);
+    expect(store.seat, BandSeat.rhythm);
+
+    await tester.tap(find.byKey(const Key('seat-lead')));
     await tester.pump();
+    expect(store.seat, BandSeat.lead);
 
-    expect(store.instrument, Instrument.bass);
-    expect(_stage(tester).run.song.instrument, Instrument.bass);
-    expect(find.text('100 bpm · Bass'), findsOneWidget);
-  });
+    await tester.tap(find.byKey(const Key('band')));
+    await tester.pump();
+    expect(store.bandOn, isFalse);
+    // With the band off there is no part to pick and nothing to explain.
+    expect(find.byKey(const Key('seat-lead')), findsNothing);
+    expect(find.text('Plug in to hear it'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('a bass has the band and no part to pick', (tester) async {
+    await _open(tester, instrument: Instrument.bass);
+
+    expect(find.byKey(const Key('band')), findsOneWidget);
+    expect(find.byKey(const Key('seat-lead')), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('chords lays every grip out and drops one on the staff', (
     tester,
@@ -333,20 +413,6 @@ void main() {
     await _go(tester, AppArea.home);
     expect(run.playing, isFalse);
     expect(find.byKey(const Key('staff')), findsNothing);
-  });
-
-  testWidgets('switching to bass in the chord book leaves for Songs', (
-    tester,
-  ) async {
-    await _open(tester, area: AppArea.build);
-    expect(find.byKey(const Key('chord-lane')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('instrument-bass')));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('chord-lane')), findsNothing);
-    expect(find.text('100 bpm · Bass'), findsOneWidget);
-    expect(_canGo(tester, AppArea.build), isFalse);
   });
 
   testWidgets('the input chip opens the panel, and a click away closes it', (
@@ -461,16 +527,16 @@ void main() {
     );
     await _open(tester, area: AppArea.library, library: library);
 
-    // Everything that comes with the app is for bass.
     expect(find.text('YOUR SONGS'), findsOneWidget);
-    expect(find.text('RIFFSTER ORIGINALS'), findsNothing);
+    expect(find.text('RIFFSTER ORIGINALS'), findsOneWidget);
     expect(find.text('My guitar part'), findsOneWidget);
+    expect(find.text('Low Road'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('remove-my-guitar-part-guitar')));
     await tester.pumpAndSettle();
 
     expect(find.text('My guitar part'), findsNothing);
-    expect(find.textContaining('Nothing for guitar yet'), findsOneWidget);
+    expect(find.text('Low Road'), findsOneWidget);
     expect(
       library.items.where((item) => item.source == SongSource.yours),
       isEmpty,
@@ -521,6 +587,28 @@ void main() {
 
     await _go(tester, AppArea.songs);
     expect(_stage(tester).run.song.title, 'Warm-up');
+  });
+
+  testWidgets('Find the note names a pitch, then an exact octave', (
+    tester,
+  ) async {
+    await _open(tester, instrument: Instrument.bass, area: AppArea.practice);
+
+    await tester.tap(find.byKey(const Key('practice-find')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('staff')), findsNothing);
+    final anywhere = tester.widget<Text>(find.byKey(const Key('find-asked')));
+    expect(anywhere.data, matches(RegExp(r'^[A-G]#?$')));
+
+    await tester.tap(find.byKey(const Key('find-exact')));
+    await tester.pump();
+    final exact = tester.widget<Text>(find.byKey(const Key('find-asked')));
+    expect(exact.data, matches(RegExp(r'^[A-G]#?\d$')));
+
+    await tester.tap(find.byKey(const Key('practice-scales')));
+    await tester.pump();
+    expect(_stage(tester).run.song.title, 'E major');
   });
 }
 

@@ -1,5 +1,6 @@
 #include "guitar_monitor.h"
 
+#include "band_mixer.h"
 #include "utils.h"
 
 #include <flutter/encodable_value.h>
@@ -269,6 +270,31 @@ float MonitorGain(const flutter::EncodableValue* args) {
   return static_cast<float>(raw) * kMonitorGain;
 }
 
+// How many numbers describe one band note in a message from Dart: its
+// time, which sample, how fast to play it, how loud, and when to let go.
+// lib/audio/band_player.dart packs them in the same order.
+constexpr size_t kBandNoteNumbers = 5;
+
+// A list of numbers from Dart, or null when the message was anything else.
+const std::vector<double>* Numbers(const flutter::EncodableValue* args) {
+  return args == nullptr ? nullptr : std::get_if<std::vector<double>>(args);
+}
+
+// The band notes in [numbers], starting at [from].
+std::vector<BandEvent> ReadBandNotes(const std::vector<double>& numbers, size_t from) {
+  std::vector<BandEvent> notes;
+  for (size_t at = from; at + kBandNoteNumbers <= numbers.size(); at += kBandNoteNumbers) {
+    BandEvent note;
+    note.time_ms = numbers[at];
+    note.sample = static_cast<int>(numbers[at + 1]);
+    note.rate = static_cast<float>(numbers[at + 2]);
+    note.gain = static_cast<float>(numbers[at + 3]);
+    note.off_ms = numbers[at + 4];
+    notes.push_back(note);
+  }
+  return notes;
+}
+
 void WriteSample(BYTE* frame, float sample, const AudioFormat& format) {
   if (sample > 1.f) sample = 1.f;
   if (sample < -1.f) sample = -1.f;
@@ -397,6 +423,9 @@ class Monitor {
   Monitor() {
     stop_event_ = CreateEvent(nullptr, TRUE, FALSE, nullptr);
     ready_event_ = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    LARGE_INTEGER ticks;
+    QueryPerformanceFrequency(&ticks);
+    ticks_per_ms_ = static_cast<double>(ticks.QuadPart) / 1000.0;
   }
 
   ~Monitor() {
@@ -449,6 +478,7 @@ class Monitor {
       batch.swap(pcm_queue_);
       pcm_posted_ = false;
     }
+    SendBandClock();
     if (!sink_) return;
     for (const auto& bytes : batch) {
       sink_->Success(flutter::EncodableValue(bytes));
@@ -497,7 +527,82 @@ class Monitor {
       result->Success();
       return;
     }
+    if (HandleBand(method, call.arguments())) {
+      result->Success();
+      return;
+    }
     result->NotImplemented();
+  }
+
+  // The band's messages. False when [method] is not one of them.
+  bool HandleBand(const std::string& method, const flutter::EncodableValue* args) {
+    if (method == "bandSample") {
+      // Which sample, its frames a second, and 16-bit mono sound.
+      const auto* parts = args == nullptr ? nullptr : std::get_if<flutter::EncodableList>(args);
+      if (parts == nullptr || parts->size() != 3) return true;
+      const auto* bytes = std::get_if<std::vector<uint8_t>>(&(*parts)[2]);
+      if (bytes == nullptr) return true;
+      std::vector<float> sound(bytes->size() / 2);
+      for (size_t i = 0; i < sound.size(); i++) {
+        int16_t value = 0;
+        memcpy(&value, bytes->data() + i * 2, 2);
+        sound[i] = value / 32768.f;
+      }
+      band_.SetSample(static_cast<int>((*parts)[0].LongValue()),
+                      static_cast<int>((*parts)[1].LongValue()), std::move(sound));
+      return true;
+    }
+    if (method == "bandNotes") {
+      if (const auto* numbers = Numbers(args)) band_.SetEvents(ReadBandNotes(*numbers, 0));
+      return true;
+    }
+    if (method == "bandStart") {
+      // Serial, position, audible from, speed, loop start, loop end, and
+      // then the count-in clicks as notes.
+      const auto* numbers = Numbers(args);
+      if (numbers == nullptr || numbers->size() < 6) return true;
+      const auto& n = *numbers;
+      band_.Start(static_cast<int>(n[0]), n[1], n[2], n[3], n[4], n[5], ReadBandNotes(n, 6));
+      return true;
+    }
+    if (method == "bandStop") {
+      band_.Stop();
+      return true;
+    }
+    if (method == "bandSpeed") {
+      if (args != nullptr && std::holds_alternative<double>(*args)) {
+        band_.SetSpeed(std::get<double>(*args));
+      }
+      return true;
+    }
+    if (method == "bandLoop") {
+      const auto* numbers = Numbers(args);
+      if (numbers != nullptr && numbers->size() == 2) band_.SetLoop((*numbers)[0], (*numbers)[1]);
+      return true;
+    }
+    return false;
+  }
+
+  // Tells Dart where the band's clock is, once for each buffer written.
+  // The stage follows this clock while the band plays, so the notes on
+  // screen and the notes in the speakers cannot drift apart.
+  void SendBandClock() {
+    BandState state;
+    LONGLONG stamp = 0;
+    {
+      std::lock_guard<std::mutex> lock(band_clock_lock_);
+      state = band_state_;
+      stamp = band_stamp_;
+    }
+    if (!methods_ || !state.playing || stamp == band_stamp_sent_) return;
+    band_stamp_sent_ = stamp;
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    // How long ago the audio thread took the reading. Dart adds this on.
+    const double age_ms = static_cast<double>(now.QuadPart - stamp) / ticks_per_ms_;
+    methods_->InvokeMethod(
+        "bandClock", std::make_unique<flutter::EncodableValue>(std::vector<double>{
+                         static_cast<double>(state.serial), state.position_ms, age_ms}));
   }
 
   bool Start() {
@@ -705,10 +810,10 @@ class Monitor {
     // stays non-zero while the previous buffer is still playing, so waiting
     // for it to hit zero never submits the guitar and the speakers stay quiet.
     StartRequestedClick();
-    // The click is heard even with the speaker switch off. That switch
-    // is for the guitar.
+    // The click and the band are heard even with the speaker switch off.
+    // That switch is for the guitar.
     const bool speaking = speaker_.load();
-    const bool clicking = click_left_ > 0;
+    const bool sounding = click_left_ > 0 || band_.Sounding();
     if (!speaking) {
       ring_.Clear();
       resample_cursor_ = 0;
@@ -719,7 +824,7 @@ class Monitor {
       frames = render_.buffer_frames;
     } else {
       if (FAILED(render_.client->GetCurrentPadding(&padding))) return;
-      if (ring_.count == 0 && !clicking) return;
+      if (ring_.count == 0 && !sounding) return;
       const UINT32 target = static_cast<UINT32>(std::max(1, render_.format.rate * 6 / 1000));
       if (padding >= target || padding >= render_.buffer_frames) return;
       const UINT32 available = render_.buffer_frames - padding;
@@ -730,9 +835,19 @@ class Monitor {
     if (FAILED(render_client_->GetBuffer(frames, &dest))) return;
     const int bytes = static_cast<int>(frames) * render_.format.block;
     memset(dest, 0, static_cast<size_t>(bytes));
-    if (!speaking && !clicking) {
+    if (!speaking && !sounding) {
       render_client_->ReleaseBuffer(frames, AUDCLNT_BUFFERFLAGS_SILENT);
       return;
+    }
+    band_buffer_.assign(frames, 0.f);
+    const BandState band_state = band_.Render(band_buffer_.data(), static_cast<int>(frames),
+                                              render_.format.rate);
+    LARGE_INTEGER band_stamp;
+    QueryPerformanceCounter(&band_stamp);
+    {
+      std::lock_guard<std::mutex> lock(band_clock_lock_);
+      band_state_ = band_state;
+      band_stamp_ = band_stamp.QuadPart;
     }
     // Two render buffers is the whole delay we allow. Anything older is
     // dropped so a late chunk cannot turn into a slapback.
@@ -741,7 +856,7 @@ class Monitor {
                             ? static_cast<double>(capture_.format.rate) / render_.format.rate
                             : 1.0;
     for (UINT32 i = 0; i < frames; i++) {
-      float sample = NextClickSample();
+      float sample = NextClickSample() + band_buffer_[i];
       if (ring_.count > 0) {
         sample += ring_.Peek() * gain_.load();
         resample_cursor_ += step;
@@ -811,6 +926,16 @@ class Monitor {
   Ring ring_;
   std::vector<int16_t> pending_;
   double resample_cursor_ = 0;
+
+  // The band outlives the audio thread, so its samples are sent once
+  // and are still here when the cable is unplugged and plugged back in.
+  BandMixer band_;
+  std::vector<float> band_buffer_;
+  std::mutex band_clock_lock_;
+  BandState band_state_;
+  LONGLONG band_stamp_ = 0;
+  LONGLONG band_stamp_sent_ = 0;
+  double ticks_per_ms_ = 1;
 };
 
 Monitor& Instance() {

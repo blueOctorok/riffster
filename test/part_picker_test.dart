@@ -149,10 +149,8 @@ void main() {
 
     expect(find.text('WRITTEN FOR GUITAR'), findsOneWidget);
     expect(find.text('PLAY ITS MELODY ON BASS'), findsNothing);
-    expect(
-      find.text('A bass part · switch to Bass to play it'),
-      findsOneWidget,
-    );
+    // Bass is put away for now, so there is nothing to switch to.
+    expect(find.text('A bass part'), findsOneWidget);
 
     await _press(tester, 'Bass');
     expect(songs, isEmpty);

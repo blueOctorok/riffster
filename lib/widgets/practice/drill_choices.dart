@@ -5,10 +5,10 @@ import '../../theme/riffster_theme.dart';
 import '../segment_switch.dart';
 import 'practice_chip.dart';
 
-/// Scales and arpeggios, or the drills. The stage holds one of them.
-enum PracticePage { scales, drills }
+/// Scales, drills, or finding a named note. The stage holds one of them.
+enum PracticePage { scales, drills, find }
 
-/// The two pages, kept narrow so the switch does not span the stage.
+/// The three pages, kept narrow so the switch does not span the stage.
 class PracticePageSwitch extends StatelessWidget {
   const PracticePageSwitch({
     super.key,
@@ -24,10 +24,14 @@ class PracticePageSwitch extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: SizedBox(
-        width: 260,
+        width: 380,
         child: SegmentSwitch<PracticePage>(
           choices: PracticePage.values,
-          label: (page) => page == PracticePage.scales ? 'Scales' : 'Drills',
+          label: (page) => switch (page) {
+            PracticePage.scales => 'Scales',
+            PracticePage.drills => 'Drills',
+            PracticePage.find => 'Find',
+          },
           choiceKey: (page) => Key('practice-${page.name}'),
           selected: page,
           onSelected: onPage,

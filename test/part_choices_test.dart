@@ -79,10 +79,8 @@ void main() {
       _detail(Instrument.guitar, sevenString),
       '7 strings · not supported yet',
     );
-    expect(
-      _detail(Instrument.guitar, bass),
-      'A bass part · switch to Bass to play it',
-    );
+    // Bass is put away for now, so there is nothing to switch to.
+    expect(_detail(Instrument.guitar, bass), 'A bass part');
     expect(
       _detail(Instrument.guitar, _track('Voice', [])),
       'Not a guitar part',

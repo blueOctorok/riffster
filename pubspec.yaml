@@ -70,6 +70,7 @@ flutter:
     - assets/gp_reader/reader.js
     - assets/gp_reader/alphaTab.min.js
     # The SIL Open Font License asks that its text travel with the fonts.
+    - assets/band/
     - assets/fonts/OFL-InstrumentSerif.txt
     - assets/fonts/OFL-InstrumentSans.txt
 

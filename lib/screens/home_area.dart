@@ -6,11 +6,20 @@ import '../theme/riffster_theme.dart';
 import '../widgets/lift_card.dart';
 import '../widgets/shell/app_area.dart';
 
+/// "3 days in a row · 12 minutes". One of each stays singular.
+String _practiceLine(int days, int minutes) {
+  final dayWord = days == 1 ? 'day' : 'days';
+  final minuteWord = minutes == 1 ? 'minute' : 'minutes';
+  return '$days $dayWord in a row · $minutes $minuteWord';
+}
+
 /// Where the app opens: what is on the stage, and the four doors.
 class HomeArea extends StatelessWidget {
   const HomeArea({
     super.key,
     required this.song,
+    required this.days,
+    required this.minutes,
     required this.onStage,
     required this.onOpenFile,
     required this.onArea,
@@ -18,6 +27,10 @@ class HomeArea extends StatelessWidget {
 
   /// The song waiting on the stage.
   final TabSong song;
+
+  /// Practice kept in the settings: days in a row, and whole minutes.
+  final int days;
+  final int minutes;
 
   /// Goes to the stage with [song] on it.
   final VoidCallback onStage;
@@ -37,7 +50,8 @@ class HomeArea extends StatelessWidget {
   static String _blurb(AppArea area, Instrument instrument) {
     return switch (area) {
       AppArea.songs => 'Open a Guitar Pro file and play along with it.',
-      AppArea.practice => 'Scales, arpeggios, and drills, scored as you play.',
+      AppArea.practice =>
+        'Scales, drills, and finding a named note, scored as you play.',
       AppArea.build =>
         instrument == Instrument.guitar
             ? 'Drop chords into a lane and play through them.'
@@ -62,6 +76,12 @@ class HomeArea extends StatelessWidget {
           const SizedBox(height: 8),
           const Text(
             'Pick up where you left off, or start something new.',
+            style: RiffText.label,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            key: const Key('home-practice'),
+            _practiceLine(days, minutes),
             style: RiffText.label,
           ),
           const SizedBox(height: 30),

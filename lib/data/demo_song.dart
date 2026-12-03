@@ -1,3 +1,4 @@
+import '../models/band_chart.dart';
 import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
 import '../models/tab_note.dart';
@@ -16,6 +17,7 @@ TabSong warmUpFor(Instrument instrument) {
 final _guitarWarmUp = const TabSong(
   title: 'Warm-up',
   tempoBpm: 100,
+  band: BandChart(feel: BandFeel.rock, chords: 'G C | Em'),
   notes: [
     TabNote(timeMs: 0, string: 3, fret: 0, durationMs: 500, midi: 55),
     TabNote(
@@ -64,6 +66,7 @@ final _bassWarmUp = const TabSong(
   title: 'Warm-up',
   tempoBpm: 100,
   instrument: Instrument.bass,
+  band: BandChart(feel: BandFeel.rock, chords: 'Em'),
   notes: [
     TabNote(timeMs: 0, string: 4, fret: 0, durationMs: 500, midi: 28),
     TabNote(

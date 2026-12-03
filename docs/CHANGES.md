@@ -1,5 +1,55 @@
 # Changes
 
+## 2026-12-03 — The band, and bass put away
+
+**The band.** Every song that ships, the warm-up, and every scale and drill now has a band behind it: drums, bass, and a second guitar. A file you open is still just your part. Find the note is silent. The stage has a Band button under the neck, and on guitar a Rhythm / Lead switch next to it. You pick the part you are playing and the band plays the other one. Both are remembered.
+
+- **What the band plays is notes, worked out from a chord chart.** A song now carries a `BandChart` (`lib/models/band_chart.dart`): a feel and a row of chords, such as rock over `E5 | E5 G5 | C5 G5 | A5 B5 E5 E5`. `bandFor` in `lib/music/band.dart` turns that into kick, snare, hi-hat, bass, strummed chords, and short lead fills. There are 13 feels. Each one is a few rows of text, one character a step, so a groove can be read and changed without touching the code around it. Riffs get a bass that doubles the line an octave down. Melodies get a bass on the chord roots. A practice line gets the chord its scale belongs to.
+- **What it sounds like is 22 short recordings**, in `assets/band/`, all given to the public domain (CC0) by their makers: Big Rusty Drums and Emilyguitar from Karoryfer Samples, and Finger Bass YR from FreePats. `assets/band/CREDITS.txt` names them and ships with the app. `tool/make_band_samples.py` rebuilds the folder from the sources. A pitched note plays the nearest recording a little faster or slower. The plan was to record the guitar notes on the owner's guitar. These stand in until that happens.
+- **Where it is mixed.** On the audio thread that already makes the click and passes the guitar through, in `windows/runner/band_mixer.h`. It starts each note on the exact frame it is due, at any speed, and wraps a loop on the exact frame too.
+- **Two clocks, and which one leads.** The screen counts frames of picture and the speaker counts frames of sound. Left alone they drift apart. While the band plays, the band's clock leads: the audio thread reports where it is after each buffer, and `BandPlayer` (`lib/audio/band_player.dart`) stretches or squeezes each screen frame to close a tenth of the gap. `PracticeRun` was left as it was. The count-in clicks come from the band too, so the click and the first note share one clock.
+- **Where it is silent.** The band only sounds when a guitar cable or an iRig is open on its own, which is the low-delay path. On the room mic it stays silent, because the mic would hear the speakers. With nothing plugged in, or on the shared Windows path, it is silent too, and the stage says which. With the band off or silent, everything runs exactly as it did before.
+
+**Bass is put away.** The owner no longer has one. `offeredInstruments` in `lib/models/instrument.dart` lists guitar only. With one instrument on offer the first-launch question is skipped, the switch is gone from the rail, a saved "bass" opens as guitar, and the part picker says "A bass part" without telling you to switch. All the bass code and its tests stay. Adding bass back to that list brings back every way of choosing it. The website still talks about bass and was left alone.
+
+Checked: 236 tests pass and the analyzer is clean. The Windows release builds with warnings as errors, and the built app opened, ran for 12 seconds, and closed cleanly. Every song was rendered through the real mixer off-line: notes land within one frame of sound (about 0.02 ms) at full speed, at 70 and 50 percent, and after 33 passes of a loop, and the loudest moment of the loudest song is 0.68 of full.
+
+Still to check, because it needs ears and a cable: how the band sounds, whether the levels are right, and whether the stage and the band stay together on the real cable. The levels were set by measuring loudness, with nobody listening.
+
+The Windows zip was rebuilt the same day, 3 December 2026, 18 MB. It also carries Find the note, trouble spots, days on Home, and the guitar copies of the songs, which had been waiting since 15 November.
+
+## 2026-12-03 — Guitar gets the songs
+
+The Library was empty on guitar. Every song that ships was a bass line. Each of those lines now also ships one octave higher, placed on the guitar neck by the same placer. The pitch is 12 higher because that is one octave, and a guitar's low E is a bass's low E raised by that much. Practice already followed the selected instrument, so scales and drills were left as they are.
+
+Checked: the originals tests, including that every guitar pitch is the matching bass pitch plus 12.
+
+## 2026-12-03 — The bass was sold
+
+The owner sold the bass and is not coming back to it. Bass stays in the app. Nothing bass-only gets built, and nothing is treated as checked because a guitar played the same fret. Those four strings are the same note names one octave higher, and the score wants the exact pitch.
+
+Guitar is the instrument we build and test from here. Stage 6, Build for bass, stays paused. The open "play this on the bass" items in `TODOS.md` are closed.
+
+## 2026-11-15 — Stage 5: trouble spots, and days on Home
+
+The end-of-run card has a Trouble spots button when any bar was missed. One press loops from the first missed bar through the last, at 70 percent, and starts playing. A pass is clean when every note in the loop was played. Early and late still count. Three clean passes raise the speed one tenth, up to full. A miss starts that count over. Changing the speed or the loop yourself ends the ladder. The check waits until the loop has wrapped, because the last note's miss is only known once its window has closed.
+
+Home shows days in a row and minutes played, under the greeting. A day counts when something is actually playing, not when the app is open. Yesterday's streak still shows, because the day is not missed until it ends. Two days without playing reads as none until you play again. The minutes are the total, and a stalled frame is capped at one second so waking the machine cannot add an hour. Both live in the settings file with the instrument and the wood.
+
+Checked: the trouble-spot test, the settings tests, and the Home and end-of-run widget tests pass. The analyzer is clean on the files this touches.
+
+Shipped in the 3 December 2026 download.
+
+## 2026-11-15 — Stage 5: Find the note
+
+Practice has a third page, Find, next to Scales and Drills. The app names a note. Anywhere, any octave of that name counts, on any string. This octave wants that exact pitch, spelled the same way the Heard box spells it (`E1`, `F#2`). A sound with no pitch is ignored, so a scratch does not fail the note. A miss stays on the question and says what was heard. A hit asks for a different note and counts how many have been found. There is no scrolling song on this page, and the play keys stay quiet.
+
+The sitting is `FindNote` in `lib/music/find_note.dart`. The page is `FindNoteView`. It is not saved to the Library.
+
+Checked: the find-note tests and the Practice widget tests pass, and the analyzer is clean on the files this touches.
+
+Shipped in the 3 December 2026 download.
+
 ## 2026-11-14 — Stage 5: drills
 
 Practice has a second page, Drills, next to Scales. Six exercises, each with the same four knobs: key, length (2, 4, or 8 bars), note value (quarter, eighth, sixteenth), and difficulty.

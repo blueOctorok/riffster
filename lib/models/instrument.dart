@@ -36,3 +36,12 @@ enum Instrument {
   /// The highest: fret 24 on the top string.
   int get highestMidi => openStringMidi.first + 24;
 }
+
+/// The instruments the app offers right now.
+///
+/// Bass is switched off while there is no bass to test it on. Everything
+/// that plays, places, and scores a bass is still here and still tested.
+/// Only the ways to choose it are hidden. Adding [Instrument.bass] back
+/// to this list brings back the first-launch question and the switch on
+/// the side rail.
+const offeredInstruments = [Instrument.guitar];

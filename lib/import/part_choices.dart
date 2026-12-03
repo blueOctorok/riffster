@@ -53,14 +53,15 @@ PartChoice _choiceFor(Instrument playing, ImportedTrack track) {
   if (playing == Instrument.bass) {
     return PartChoice(track, PartUse.melody, notes);
   }
-  return PartChoice(
-    track,
-    PartUse.unavailable,
-    written == null
-        ? 'Not a guitar part'
-        : 'A ${written.label.toLowerCase()} part · '
-              'switch to ${written.label} to play it',
-  );
+  return PartChoice(track, PartUse.unavailable, switch (written) {
+    null => 'Not a guitar part',
+    // There is nothing to switch to while that instrument is off.
+    final other when !offeredInstruments.contains(other) =>
+      'A ${other.label.toLowerCase()} part',
+    final other =>
+      'A ${other.label.toLowerCase()} part · '
+          'switch to ${other.label} to play it',
+  });
 }
 
 /// Adds the tuning when it is not the standard one. The frets in the

@@ -1,3 +1,4 @@
+import 'band_chart.dart';
 import 'instrument.dart';
 import 'tab_note.dart';
 
@@ -21,6 +22,7 @@ class TabSong {
     required this.notes,
     this.instrument = Instrument.guitar,
     this.bars = const [],
+    this.band,
   });
 
   final String title;
@@ -33,6 +35,10 @@ class TabSong {
   /// Where the bar lines fall. Empty when the song has no steady bars,
   /// such as a chord lane whose chords ring for any length you drag.
   final List<SongBar> bars;
+
+  /// What the band plays behind this song. Only music that ships with
+  /// the app has one. A part opened from a file is played alone.
+  final BandChart? band;
 
   /// End of the last note, in milliseconds.
   int get lengthMs {
@@ -58,6 +64,7 @@ class TabSong {
       tempoBpm: tempoBpm,
       notes: notes,
       instrument: instrument,
+      band: band,
       bars: [
         for (var bar = 0; bar < count; bar++)
           SongBar(
