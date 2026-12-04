@@ -21,7 +21,9 @@ import 'package:riffster/data/library_store.dart';
 import 'package:riffster/data/settings_store.dart';
 import 'package:riffster/import/open_guitar_pro.dart';
 import 'package:riffster/models/instrument.dart';
+import 'package:riffster/models/tab_note.dart';
 import 'package:riffster/models/tab_song.dart';
+import 'package:riffster/models/technique.dart';
 import 'package:riffster/music/chord_catalog.dart';
 import 'package:riffster/music/chord_lane.dart';
 import 'package:riffster/music/melody_on_bass.dart';
@@ -289,6 +291,83 @@ Future<void> _pickerShot(
   await _snap(tester, name);
 }
 
+/// One of every sign, written by us, so the picture can be checked
+/// without a Guitar Pro file.
+TabSong _techniqueSong() {
+  TabNote note(
+    int timeMs,
+    int string,
+    int fret,
+    Technique technique, {
+    int durationMs = 500,
+  }) {
+    return TabNote(
+      timeMs: timeMs,
+      string: string,
+      fret: fret,
+      durationMs: durationMs,
+      midi: Instrument.guitar.openStringMidi[string - 1] + fret,
+      technique: technique,
+    );
+  }
+
+  return TabSong(
+    title: 'Techniques',
+    tempoBpm: 80,
+    instrument: Instrument.guitar,
+    // Packed into the first two seconds, which is what the preview
+    // picture shows. Spread out, the bend and the rest sit off the side.
+    notes: [
+      note(0, 3, 5, const Technique(), durationMs: 280),
+      note(
+        320,
+        3,
+        7,
+        const Technique(attack: Attack.hammerOn),
+        durationMs: 280,
+      ),
+      note(640, 3, 5, const Technique(attack: Attack.pullOff), durationMs: 280),
+      note(960, 2, 5, const Technique(), durationMs: 280),
+      note(
+        1280,
+        2,
+        8,
+        const Technique(attack: Attack.legatoSlide),
+        durationMs: 280,
+      ),
+      note(
+        1600,
+        1,
+        7,
+        const Technique(bend: Bend(reach: BendReach.full)),
+        durationMs: 360,
+      ),
+      note(
+        2000,
+        1,
+        5,
+        const Technique(marks: {NoteMark.vibrato}),
+        durationMs: 360,
+      ),
+      note(
+        2400,
+        4,
+        5,
+        const Technique(marks: {NoteMark.tremoloPicking, NoteMark.palmMute}),
+        durationMs: 320,
+      ),
+      note(
+        2760,
+        5,
+        3,
+        const Technique(marks: {NoteMark.dead, NoteMark.accent}),
+        durationMs: 280,
+      ),
+      note(3080, 6, 0, const Technique(attack: Attack.tap), durationMs: 280),
+    ],
+  ).withCommonTimeBars();
+}
+
 void main() {
   const nearPlayhead = Rect.fromLTWH(28, 24, 520, StageMetrics.height);
 
@@ -304,6 +383,16 @@ void main() {
         ),
     ]);
 
+    await _stageShot(
+      tester,
+      'guitar_techniques',
+      song: _techniqueSong(),
+      neck: ebonyNeck,
+      // The stage starts a bar early. Stepping up to the notes, and
+      // taking a wider picture, keeps every sign in the frame.
+      arrange: (run) => run.seek(-400),
+      closeUp: const Rect.fromLTWH(28, 24, 1100, StageMetrics.height),
+    );
     await _stageShot(tester, 'bass_rest_ebony', song: bass, neck: ebonyNeck);
     await _stageShot(
       tester,

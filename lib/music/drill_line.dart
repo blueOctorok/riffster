@@ -349,6 +349,7 @@ List<TabNote> _placed({
       timeMs: (i * stepMs).round(),
       durationMs: (stepMs * 0.85).round(),
       midi: note,
+      technique: null,
     ));
   }
   return assignPositionFingers(

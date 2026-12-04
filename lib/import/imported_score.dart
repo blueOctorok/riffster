@@ -2,6 +2,7 @@ import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
 import '../models/tab_note.dart';
 import '../models/tab_song.dart';
+import '../models/technique.dart';
 import '../music/melody_on_bass.dart';
 import '../music/part_names.dart';
 import '../music/position_fingering.dart';
@@ -197,10 +198,22 @@ List<TabNote> _notesFromJson(Object? raw) {
         midi: midi.round(),
         // Open strings stay hollow. A fret number is not a finger.
         finger: fretNumber == 0 ? null : _fingerFromJson(note['finger']),
+        technique: _techniqueFromJson(note['technique']),
       ),
     );
   }
   return notes;
+}
+
+/// A technique code from the file reader. A code this app does not know
+/// is dropped rather than failing the whole file: the note still plays.
+Technique? _techniqueFromJson(Object? raw) {
+  if (raw is! String || raw.isEmpty) return null;
+  try {
+    return techniqueFromCode(raw);
+  } on FormatException {
+    return null;
+  }
 }
 
 FrettingFinger? _fingerFromJson(Object? raw) {

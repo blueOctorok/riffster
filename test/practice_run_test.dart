@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riffster/audio/pitch.dart';
 import 'package:riffster/models/tab_note.dart';
 import 'package:riffster/models/tab_song.dart';
+import 'package:riffster/models/technique.dart';
 import 'package:riffster/music/practice_run.dart';
 import 'package:riffster/music/score_note.dart';
 
@@ -483,6 +485,63 @@ void main() {
     run.speed = 0.6;
     expect(run.workingOnTrouble, isFalse);
   });
+
+  test('a hammer with no pick is heard, and the note stays a hit', () {
+    final run = PracticeRun(
+      const TabSong(
+        title: 'Hammer',
+        tempoBpm: 120,
+        notes: [
+          TabNote(
+            timeMs: 0,
+            string: 1,
+            fret: 2,
+            durationMs: 400,
+            midi: 62,
+            technique: Technique(attack: Attack.hammerOn),
+          ),
+        ],
+      ),
+    )..play();
+    _wait(run, 2000);
+    run.pluck(62, latencyMs: 0, picked: false);
+
+    expect(run.summary.onTime, 1);
+    expect(run.techniqueLines.single.label, 'Hammer-ons');
+    expect(run.techniqueLines.single.heard, 1);
+    expect(run.techniqueLines.single.asked, 1);
+  });
+
+  test(
+    'a bend is heard from the pitch, and its travel is not a wrong note',
+    () {
+      final run = PracticeRun(
+        const TabSong(
+          title: 'Bend',
+          tempoBpm: 120,
+          notes: [
+            TabNote(
+              timeMs: 0,
+              string: 1,
+              fret: 0,
+              durationMs: 800,
+              midi: 60,
+              technique: Technique(bend: Bend(reach: BendReach.full)),
+            ),
+          ],
+        ),
+      )..play();
+      _wait(run, 2000);
+      run.pluck(60, latencyMs: 0);
+      run.hearPitch(hertzOfMidi(62));
+      run.pluck(62, latencyMs: 0, picked: false);
+      _wait(run, 900);
+
+      expect(run.summary.onTime, 1);
+      expect(run.strayNotes, 0);
+      expect(run.techniqueLines.single.heard, 1);
+    },
+  );
 }
 
 /// One note in one bar, so a loop of that bar is a single pluck.

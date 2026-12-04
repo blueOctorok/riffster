@@ -127,7 +127,7 @@ void main() {
     tester,
   ) async {
     final ear = GuitarEar();
-    void screenListener(int? midi, double agoMs) {}
+    void screenListener(int? midi, double agoMs, {bool picked = true}) {}
     ear.onPluck = screenListener;
     final results = await _startCheck(tester, ear);
 

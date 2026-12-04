@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/library_item.dart';
 import '../data/library_store.dart';
 import '../models/instrument.dart';
+import '../music/song_level.dart';
 import '../theme/riffster_theme.dart';
 import '../widgets/lift_card.dart';
 
@@ -81,6 +82,12 @@ class LibraryArea extends StatelessWidget {
                   child: _SongCard(
                     item: item,
                     scores: library.bestScores(item.id),
+                    levels: [
+                      for (final level in SongLevel.values)
+                        if (library.bestOnTime(item.id, level)
+                            case final onTime?)
+                          (level: level, onTimePercent: onTime),
+                    ],
                     onOpen: () => onOpen(item),
                     onRemove: item.source == SongSource.yours
                         ? () => onRemove(item)
@@ -99,12 +106,14 @@ class _SongCard extends StatelessWidget {
   const _SongCard({
     required this.item,
     required this.scores,
+    required this.levels,
     required this.onOpen,
     required this.onRemove,
   });
 
   final LibraryItem item;
   final List<({int speedPercent, int onTimePercent})> scores;
+  final List<({SongLevel level, int onTimePercent})> levels;
   final VoidCallback onOpen;
 
   /// Null for a song that came with the app, which cannot be removed.
@@ -181,6 +190,16 @@ class _SongCard extends StatelessWidget {
                   ),
               ],
             ),
+          if (levels.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              [
+                for (final level in levels)
+                  '${level.level.label} ${level.onTimePercent}%',
+              ].join(' · '),
+              style: RiffText.caption,
+            ),
+          ],
         ],
       ),
     );

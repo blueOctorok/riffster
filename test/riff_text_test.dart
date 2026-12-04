@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riffster/models/technique.dart';
 import 'package:riffster/music/riff_text.dart';
 
 void main() {
@@ -65,6 +66,24 @@ void main() {
           contains('Bar 2 holds 3.0 beats'),
         ),
       ),
+    );
+  });
+
+  test('a mark after the beats is the note\'s technique', () {
+    final read = readRiffText(
+      'E1:2 F1:2@h | G1:1@b2~ A1:1@p B1:2',
+      tempoBpm: 100,
+    );
+
+    expect(read.pitches[0].technique, isNull);
+    expect(read.pitches[1].technique!.attack, Attack.hammerOn);
+    expect(read.pitches[2].technique!.bend!.reach, BendReach.full);
+    expect(read.pitches[2].technique!.marks, {NoteMark.vibrato});
+    expect(read.pitches[3].technique!.attack, Attack.pullOff);
+    expect(read.pitches[4].technique, isNull);
+    expect(
+      () => readRiffText('E1:4@nope', tempoBpm: 100),
+      throwsFormatException,
     );
   });
 

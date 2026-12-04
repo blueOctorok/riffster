@@ -3,7 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../models/tab_song.dart';
+import '../models/technique.dart';
 import 'score_note.dart';
+import 'technique_score.dart';
+import '../audio/pitch.dart';
 import 'song_timeline.dart';
 
 /// A stretch of the song that repeats. The clock wraps from [endMs]
@@ -249,6 +252,12 @@ class PracticeRun extends ChangeNotifier {
   /// Sounds that matched nothing: a wrong pitch, or a note in a gap.
   int get strayNotes => _strayNotes;
 
+  /// Hammer-ons, bends, and the rest the ear could confirm. Empty when
+  /// the song asked for none of them.
+  List<TechniqueTally> get techniqueLines => _techniques.lines;
+
+  final _techniques = TechniqueLedger();
+
   /// The pitch the feedback strip names. During a run that is the
   /// latest note that counted. While paused it is the latest sound, so
   /// the cable can be checked without playing a song. Null for a chord.
@@ -479,7 +488,10 @@ class PracticeRun extends ChangeNotifier {
   void advance(Duration elapsed) {
     final stepMs = elapsed.inMicroseconds / 1000;
     _nowMs += stepMs;
-    if (_playing) _step(stepMs * _speed);
+    if (_playing) {
+      _step(stepMs * _speed);
+      _techniques.tick(_positionMs);
+    }
     final hadEffects = _effects.isNotEmpty;
     _effects.removeWhere((effect) => _nowMs - effect.atMs > StageEffect.lifeMs);
     // The last effect fading out is when the owner can stop its timer.
@@ -491,11 +503,19 @@ class PracticeRun extends ChangeNotifier {
   /// A note was started. [midi] is null when the sound had no single
   /// pitch, which is how a strum is heard. [latencyMs] is how long ago,
   /// in real time, the string was actually plucked.
-  void pluck(int? midi, {required double latencyMs}) {
+  void pluck(int? midi, {required double latencyMs, bool picked = true}) {
     if (_playing) {
       // The sound is late. Judge the moment the string was plucked. The
       // delay is real time, and the song clock may be running slow.
-      _judge(_positionMs - latencyMs * _speed, midi);
+      final at = _positionMs - latencyMs * _speed;
+      // A bend or a tremolo keeps making sound after its note has
+      // already been scored. Those sounds are the technique, not
+      // extra notes.
+      if (_techniques.swallow(at, picked: picked)) {
+        _changed();
+        return;
+      }
+      _judge(at, midi, picked: picked);
     } else {
       // Nothing is being judged, so the strip only names the sound.
       if (midi != null) _heardMidi = midi;
@@ -503,6 +523,14 @@ class PracticeRun extends ChangeNotifier {
       _lastTimingMs = null;
     }
     _changed();
+  }
+
+  /// The pitch ringing right now, in hertz. A bend and a vibrato are
+  /// read from this, across the whole of the written note, so the few
+  /// milliseconds it takes to name a pitch do not move the window.
+  void hearPitch(double hertz) {
+    if (!_playing || hertz <= 0) return;
+    _techniques.hearPitch(_positionMs, midiOfHertz(hertz));
   }
 
   @override
@@ -601,7 +629,7 @@ class PracticeRun extends ChangeNotifier {
 
   /// Judges one sound against the song. A sound in the count-in is left
   /// alone. So is one with no pitch, unless a chord was due.
-  void _judge(double playedAtMs, int? midi) {
+  void _judge(double playedAtMs, int? midi, {required bool picked}) {
     final target = _targetNear(playedAtMs);
     if (target == null) {
       if (playedAtMs >= _judgedFromMs && midi != null) _strayNotes++;
@@ -609,7 +637,10 @@ class PracticeRun extends ChangeNotifier {
     }
     final moment = target.moment;
     if (target.passShift == 0 && moment.timeMs < _judgedFromMs) return;
-    if (midi == null && moment.notes.length < 2) return;
+    final dead =
+        moment.notes.length == 1 &&
+        (moment.notes.single.technique?.marks.contains(NoteMark.dead) ?? false);
+    if (midi == null && moment.notes.length < 2 && !dead) return;
 
     final marks = switch (target.passShift) {
       -1 => _lastPassMarks,
@@ -633,6 +664,7 @@ class PracticeRun extends ChangeNotifier {
     final before = marks[moment];
     marks[moment] = keepBetterMark(before, heard);
     if (isPlayed(before)) return;
+    _techniques.noteLanded(moment, picked: picked);
     final pass = _loopPass + target.passShift;
     // Song time, the same clock the circle scrolls on.
     final timingMs = (target.playedInPassMs - moment.timeMs).toDouble();
@@ -709,6 +741,7 @@ class PracticeRun extends ChangeNotifier {
     // A fresh run can earn a Library score again.
     _wentBack = false;
     _strayNotes = 0;
+    _techniques.reset();
     _timingSumMs = 0;
     _timingCount = 0;
     _lastMark = null;

@@ -1,15 +1,18 @@
 import '../models/tab_song.dart';
+import '../models/technique.dart';
 import 'place_on_neck.dart';
 
 /// A line of music written as text, the way the app's own riffs are.
 ///
 /// Each note is a name, a colon, and how many beats it lasts:
 ///
-///     E1:1 G1:.5 A1:.5 | Bb1:2 -:1 C2:1/3 ...
+///     E1:1 G1:.5 A1:.5@h | Bb1:2 -:1 C2:1/3 D3:1@b2~
 ///
 /// `E1` is the open low E of a bass, and octaves change at C, so the
 /// note above B1 is C2. `-` is a rest. A length can be a fraction, for
-/// triplets. `|` ends a bar, and every bar has to hold exactly
+/// triplets. `@` then a technique code, the same codes a song file
+/// stores, so `A1:.5@h` is a hammer-on and `D3:1@b2~` is a full bend
+/// with vibrato. `|` ends a bar, and every bar has to hold exactly
 /// [beatsPerBar] beats. A bar that does not add up is a typing mistake,
 /// and it is caught here instead of being heard as a riff that drifts.
 ///
@@ -30,7 +33,7 @@ import 'place_on_neck.dart';
     if (tokens.first.isEmpty) continue;
     final barStart = beat;
     for (final token in tokens) {
-      final (name, beats) = _nameAndBeats(token);
+      final (name, beats, technique) = _nameAndBeats(token);
       if (name != '-') {
         final lengthMs = beats * beatMs;
         pitches.add((
@@ -39,6 +42,7 @@ import 'place_on_neck.dart';
           // in a row are two notes to the eye.
           durationMs: (lengthMs * 0.85).round(),
           midi: _midiOf(name),
+          technique: technique,
         ));
       }
       beat += beats;
@@ -65,16 +69,21 @@ import 'place_on_neck.dart';
   return (pitches: pitches, bars: bars);
 }
 
-(String name, double beats) _nameAndBeats(String token) {
+(String name, double beats, Technique? technique) _nameAndBeats(String token) {
   final parts = token.split(':');
   if (parts.length != 2) {
     throw FormatException('A note is a name, a colon, and beats', token);
   }
-  final fraction = parts[1].split('/');
+  final marked = parts[1].split('@');
+  if (marked.length > 2) {
+    throw FormatException('A note has one @ for its technique', token);
+  }
+  final fraction = marked[0].split('/');
   final beats = fraction.length == 2
       ? double.parse(fraction[0]) / double.parse(fraction[1])
-      : double.parse(parts[1]);
-  return (parts[0], beats);
+      : double.parse(marked[0]);
+  final technique = marked.length == 2 ? techniqueFromCode(marked[1]) : null;
+  return (parts[0], beats, technique);
 }
 
 const _semitonesAboveC = {

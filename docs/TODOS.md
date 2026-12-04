@@ -87,6 +87,7 @@ Built on 2026-11-13. Not yet approved by the user.
 Everything here is built. The band took the drum groove's place and was built on Claude Fable 5.2. Switch to Fable again for all of Stage 8.
 
 - [x] Scales by rule, one octave up and back down, placed on the neck and played as a scored run. Major, minor, both pentatonics, and blues. Practice opens from the rail. Built 2026-11-13.
+- [x] Scales cover the neck. One of each shape, major ones in G and minor ones in A, up the neck in positions to the 12th fret and back. The root chips came off the scale page. Built 2026-12-03. In the 4 December 2026 download.
 - [x] Arpeggios the same way, on the same screen: major, minor, 7, maj7, m7. Built 2026-11-13.
 - [x] The download zip was rebuilt the same day with Practice. Replaced on 2026-11-14 by the drills build. The page says 14 November 2026, 14 MB.
 - [x] Drills with knobs: key, length, note value, difficulty. Six exercises on a Drills page next to the scales. Built 2026-11-14 and packed into the download the same day.
@@ -95,6 +96,7 @@ Everything here is built. The band took the drum groove's place and was built on
 - [x] Days in a row and minutes played on Home. No trophies. Built 2026-11-15. In the 3 December 2026 download.
 - [x] The band, in place of the drum groove: drums, bass, and a second guitar behind every song that ships and every practice line. A Band button and a Rhythm / Lead switch on the stage. Mixed on the native audio thread, and the playhead follows that clock. Silent on the room mic. Built 2026-12-03 and packed into the download the same day. The page says 3 December 2026, 18 MB.
 - [x] Bass hidden: guitar is the only instrument offered. No first-launch question and no switch on the rail. The bass code and tests stay. Done 2026-12-03.
+- [x] Techniques page: thirteen lessons, one or mixed, Easy / Medium / Hard, about a minute up the neck. Built 2026-12-03. In the 4 December 2026 download.
 - [ ] The owner listens to the band on the cable and says what is wrong: each member's level, the feel of each groove, any chord that sounds wrong, and whether the notes on screen stay with the sound.
 - [ ] Decide after listening: a band volume knob, the band on the shared Windows path and with nothing plugged in, and guitar notes recorded on the owner's own guitar.
 - [ ] The website still describes a bass app. Decide what it should say now.
@@ -110,9 +112,9 @@ Paused 2026-12-03. The bass was sold. Do not start this until someone can play a
 
 ### Stage 7: Create, on a private test key
 
-- [ ] Request form: lick, riff, or exercise, key, tempo, difficulty, length, feel, optional "inspired by".
-- [ ] The reply is pitches and rhythm. The app places and checks them.
-- [ ] The key is read from an environment variable in a debug build only. It is never in a release build.
+- [x] Request form: lick, riff, or exercise, key, tempo, level, length, feel, techniques, and a line about the sound. Debug build only, 2026-12-03. The download still says Soon.
+- [x] The reply is riff text plus a chord chart. The app places it, checks the bars, the neck, and the techniques, asks once more, then refuses in plain words.
+- [x] The key is `RIFFSTER_ANTHROPIC_KEY` on this machine, read in a debug build only. It is never in a release build.
 - [ ] Assists as droppable suggestions: continue, variation, easier, harder, a riff from the misses, a bass line under guitar chords.
 - [ ] A legal check on "inspired by" before money changes hands.
 
@@ -127,8 +129,9 @@ Paused 2026-12-03. The bass was sold. Do not start this until someone can play a
 Next, as of 2026-12-03. This is the instrument the owner can play.
 
 - [x] Practice follows the instrument's tuning, and the Library ships the same songs one octave higher for guitar. Built 2026-12-03.
-- [ ] The neck in Build. The chord book is already there.
-- [ ] Create. That is Stage 7.
+- [x] Each shipped song is Hard, with Medium and Easy derived from it. A bend that comes off becomes the note it was bending to. The Library keeps a best score per level, and an older score file is the hard one. Built 2026-12-03. In the 4 December 2026 download.
+- [x] The neck in Build, frets 0 to 12, with single notes, rests, a tempo, and technique chips. The chord book is unchanged. Built 2026-12-03. In the 4 December 2026 download.
+- [x] Create, in a debug build. That is Stage 7. The download still says Soon.
 
 ## Done
 
@@ -206,7 +209,7 @@ The domain `riffster.xyz` is already registered at Namecheap. The page lives in 
 - [ ] Decide whether the page should take an email address for "tell me when the phone app is out". It needs somewhere to keep the addresses.
 - [ ] A picture for link previews (the image a link shows when it is pasted into a message). The dog mark is ready to go on it.
 - [x] The dog mark is the Windows icon, the browser tab icon, and sits with the name in the app and on the site (2026-11-12). `tool/brand/make_brand.py` rebuilds every icon file from the two drawings beside it.
-- [x] The Windows build is a zip of the whole release folder, `riffster-site/public/Riffster-windows.zip`, dated 3 December 2026, 18 MB. Repacked on the 12th with the 120 ms timing and the rings, then the timing settings, then the dog icon, on the 13th with the shell and then Practice, on the 14th with the drills, and on 3 December with the band, Find the note, trouble spots, and days on Home. An app change is not in the download until this zip is rebuilt and pushed.
+- [x] The Windows build is a zip of the whole release folder, `riffster-site/public/Riffster-windows.zip`, dated 4 December 2026, 18 MB. Repacked on the 12th with the 120 ms timing and the rings, then the timing settings, then the dog icon, on the 13th with the shell and then Practice, on the 14th with the drills, on 3 December with the band, and on 4 December with neck-length scales and techniques. An app change is not in the download until this zip is rebuilt and pushed.
 - [x] Deployed to https://riffster-site.vercel.app on Pace Projects, 2026-11-12. The framework has to be Next.js. A new project was guessed as a plain file site, which served the zip and lost the page.
 - [x] Namecheap DNS pointed at Vercel on 2026-11-12. A `@` `216.150.1.1`, A `@` `216.150.16.1`, and CNAME `www` `f9f16c33a1c708b9.vercel-dns-016.com`. `www` redirects to the bare domain. Public DNS already returns the site. A network that still shows the parking page is holding the old answer.
 
@@ -229,8 +232,9 @@ Local. No Claude and no account. The first slice is the Build button on the prac
 - [x] Chords shows one group at a time, as chart cards you drag. Open, barre, sevenths, sus, power, and more. Barre picks an E or A shape and a quality, then shows the twelve roots. There is no Next button. Low E is on the left. A higher shape starts at its lowest fret.
 - [x] Drop a block on the lane or the staff to add it. Drop it on a chord to put it in front. Drag a name to move it. Drag the gold edge to change how long it rings. The next chord starts when this one ends.
 - [x] Loop plays the lane again. A finger that stays on the same string and fret is marked.
-- [ ] A small neck drops one note on any string. A 12th-fret note is one dot.
-- [ ] Vibrato, bend, slide, hammer, and pull are drawn on the note and not scored yet. The ear hears one pitch per pluck, so a bend would be marked wrong.
+- [x] A small neck drops one note on any string, frets 0 to 12. A rest drops silence. Built 2026-12-03.
+- [x] Vibrato, bend, slide, hammer, and pull are drawn on the note. The note's Hit, Early, Late, or Miss is unchanged. A technique the signal can prove gets its own tick, so a bend is not marked wrong. Tap, palm mute, accent, and a shift slide are timing only. The pass marks are first guesses.
+- [ ] Record ten clips and tune those pass marks: a picked note, a hammer-on, a pull-off, a legato slide, a half bend, a full bend, vibrato, tremolo picking, a palm-muted chug, and a fret-hand mute. Use the debug clip button. Do not loosen a test to make a number pass.
 - [ ] Name the lane and keep a hit streak in the local score file.
 - [ ] A time signature. The lane is 60 bpm for now, and the gap between chords is the duration.
 

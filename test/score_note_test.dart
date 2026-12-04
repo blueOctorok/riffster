@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riffster/models/instrument.dart';
 import 'package:riffster/models/tab_note.dart';
+import 'package:riffster/models/technique.dart';
 import 'package:riffster/models/tab_song.dart';
 import 'package:riffster/music/score_note.dart';
 import 'package:riffster/music/song_timeline.dart';
@@ -24,6 +25,24 @@ void main() {
 
     expect(
       scoreMoment(written: written, playedAtMs: 1000, playedMidi: 64),
+      ScoreMark.hit,
+    );
+  });
+
+  test('a fret-hand mute is the timing alone', () {
+    final written = [
+      TabNote(
+        timeMs: 1000,
+        string: 6,
+        fret: 0,
+        durationMs: 200,
+        midi: 40,
+        technique: const Technique(marks: {NoteMark.dead}),
+      ),
+    ];
+
+    expect(
+      scoreMoment(written: written, playedAtMs: 1000, playedMidi: null),
       ScoreMark.hit,
     );
   });
@@ -87,7 +106,11 @@ void main() {
       // From the circle's edge on the line to its centre on the line.
       final edgeToCentreMs = metrics.msAcross(metrics.noteRadius);
 
-      expect(edgeToCentreMs, lessThanOrEqualTo(onTimeMs), reason: '$instrument');
+      expect(
+        edgeToCentreMs,
+        lessThanOrEqualTo(onTimeMs),
+        reason: '$instrument',
+      );
       expect(
         scoreMoment(
           written: [_note(midi: 64)],

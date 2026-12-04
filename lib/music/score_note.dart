@@ -1,4 +1,5 @@
 import '../models/tab_note.dart';
+import '../models/technique.dart';
 
 /// What the playhead decided about one sound from the guitar.
 enum ScoreMark { hit, miss, early, late }
@@ -35,12 +36,19 @@ ScoreMark scoreMoment({
   final dueAtMs = written.first.timeMs;
   final timing = _timing((playedAtMs - dueAtMs).toDouble(), windowMs: windowMs);
   if (timing == ScoreMark.miss) return ScoreMark.miss;
-  if (written.length >= 2) return timing;
+  // A fret-hand mute has no pitch. A chord is heard as one sound.
+  // Both are the timing alone.
+  if (written.length >= 2 || _isDead(written)) return timing;
 
   if (playedMidi == null || playedMidi != written.first.midi) {
     return ScoreMark.miss;
   }
   return timing;
+}
+
+bool _isDead(List<TabNote> written) {
+  return written.length == 1 &&
+      (written.single.technique?.marks.contains(NoteMark.dead) ?? false);
 }
 
 ScoreMark _timing(double deltaMs, {required int windowMs}) {

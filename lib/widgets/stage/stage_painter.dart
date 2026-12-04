@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 
 import '../../models/fretting_finger.dart';
 import '../../models/tab_note.dart';
+import '../../models/technique.dart';
 import '../../music/barre.dart';
 import '../../music/practice_run.dart';
 import '../../music/score_note.dart';
@@ -89,6 +90,7 @@ class StagePainter extends CustomPainter {
     for (final item in seen) {
       _paintMoment(canvas, item);
     }
+    _paintTechniques(canvas, seen);
     _paintEffects(canvas, size);
     _paintChordNames(canvas, size, seen);
     _paintRestHint(canvas);
@@ -598,8 +600,9 @@ class StagePainter extends CustomPainter {
     // to eighths and each step is laid out once.
     final step = (alpha * 8).round() / 8;
     if (step > 0) {
+      final dead = note.technique?.marks.contains(NoteMark.dead) ?? false;
       final number = ink.text(
-        '${note.fret}',
+        dead ? 'X' : '${note.fret}',
         color: numberColor.withValues(alpha: step),
         size: r,
         shadows: numberColor.computeLuminance() > 0.5
@@ -621,6 +624,201 @@ class StagePainter extends CustomPainter {
   /// drawn when a gradient is set, but its alpha still scales the result.
   Paint _faded(Paint paint, double alpha) {
     return paint..color = paint.color.withValues(alpha: alpha.clamp(0.0, 1.0));
+  }
+
+  /// The tab signs: a curve for a hammer, a line for a slide, an arrow
+  /// for a bend. Only the notes on screen are visited.
+  void _paintTechniques(Canvas canvas, List<_Seen> seen) {
+    for (final item in seen) {
+      final alpha = _edgeFade(item.x);
+      if (alpha <= 0) continue;
+      final clock = _position - item.pass.shiftMs;
+      for (final note in item.moment.notes) {
+        final technique = note.technique;
+        if (technique == null || technique.isPlain) continue;
+        final here = Offset(item.x, metrics.stringY(note.string));
+        final earlier = _noteBefore(item.moment, note);
+        final from = earlier == null
+            ? null
+            : Offset(
+                metrics.xAt(earlier.timeMs, clock),
+                metrics.stringY(earlier.string),
+              );
+        _paintOneTechnique(canvas, here, from, note, technique, alpha);
+      }
+    }
+  }
+
+  void _paintOneTechnique(
+    Canvas canvas,
+    Offset here,
+    Offset? from,
+    TabNote note,
+    Technique technique,
+    double alpha,
+  ) {
+    final ink = Paint()
+      ..color = neck.ink.withValues(alpha: alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final letter = switch (technique.attack) {
+      Attack.hammerOn => 'H',
+      Attack.pullOff => 'P',
+      Attack.tap => 'T',
+      Attack.legatoSlide => 'S',
+      Attack.shiftSlide => 'S',
+      Attack.picked => null,
+    };
+    if (from != null && letter != null) {
+      if (technique.attack == Attack.legatoSlide ||
+          technique.attack == Attack.shiftSlide) {
+        canvas.drawLine(from, here, ink);
+      }
+      if (technique.attack != Attack.shiftSlide) {
+        final mid = Offset(
+          (from.dx + here.dx) / 2,
+          math.min(from.dy, here.dy) - 16,
+        );
+        final curve = Path()
+          ..moveTo(from.dx, from.dy - _radius)
+          ..quadraticBezierTo(mid.dx, mid.dy - 8, here.dx, here.dy - _radius);
+        canvas.drawPath(curve, ink);
+        _caption(canvas, mid, letter, alpha);
+      } else {
+        _caption(
+          canvas,
+          Offset((from.dx + here.dx) / 2, here.dy - 18),
+          letter,
+          alpha,
+        );
+      }
+    } else if (letter != null) {
+      _caption(canvas, here + const Offset(0, -22), letter, alpha);
+    }
+
+    final bend = technique.bend;
+    if (bend != null) _paintBend(canvas, here, bend, ink, alpha);
+
+    final tail = note.durationMs / 1000 * metrics.pixelsPerSecond;
+    if (technique.marks.contains(NoteMark.vibrato)) {
+      _wavy(canvas, here, math.max(tail, 28), ink);
+    }
+    if (technique.marks.contains(NoteMark.tremoloPicking)) {
+      for (var i = 0; i < 3; i++) {
+        final x = here.dx + 14 + i * 7;
+        canvas.drawLine(
+          Offset(x, here.dy - 7),
+          Offset(x + 5, here.dy + 7),
+          ink,
+        );
+      }
+    }
+    if (technique.marks.contains(NoteMark.accent)) {
+      _caption(canvas, here + const Offset(0, -20), '>', alpha);
+    }
+    if (technique.marks.contains(NoteMark.palmMute)) {
+      canvas.drawLine(
+        here + const Offset(0, 16),
+        here + Offset(math.max(tail, 24), 16),
+        ink,
+      );
+      _caption(canvas, here + const Offset(8, 26), 'P.M.', alpha);
+    }
+    if (technique.marks.contains(NoteMark.staccato)) {
+      canvas.drawCircle(
+        here + const Offset(0, -18),
+        2,
+        ink..style = PaintingStyle.fill,
+      );
+      ink.style = PaintingStyle.stroke;
+    }
+    if (technique.marks.contains(NoteMark.naturalHarmonic) ||
+        technique.marks.contains(NoteMark.pinchHarmonic)) {
+      final pinch = technique.marks.contains(NoteMark.pinchHarmonic);
+      _caption(
+        canvas,
+        here + const Offset(0, -20),
+        pinch ? 'P.H.' : 'N.H.',
+        alpha,
+      );
+    }
+    if (technique.marks.contains(NoteMark.trill)) {
+      _caption(canvas, here + const Offset(0, -20), 'tr', alpha);
+    }
+    if (technique.marks.contains(NoteMark.ghost)) {
+      _caption(canvas, here + Offset(_radius + 8, -_radius), '( )', alpha);
+    }
+  }
+
+  void _paintBend(
+    Canvas canvas,
+    Offset here,
+    Bend bend,
+    Paint ink,
+    double alpha,
+  ) {
+    final rise = 12.0 + bend.reach.halfSteps * 7;
+    final end = switch (bend.shape) {
+      BendShape.up || BendShape.preBend => here + Offset(34, -rise),
+      BendShape.release || BendShape.preBendRelease => here + Offset(46, -4),
+    };
+    final peak = here + Offset(22, -rise);
+    final path = Path()
+      ..moveTo(here.dx + _radius, here.dy)
+      ..quadraticBezierTo(peak.dx, peak.dy, end.dx, end.dy);
+    canvas.drawPath(path, ink);
+    canvas.drawLine(end, end + const Offset(-5, -4), ink);
+    canvas.drawLine(end, end + const Offset(-5, 4), ink);
+    final words = switch (bend.reach) {
+      BendReach.half => '1/2',
+      BendReach.full => 'full',
+      BendReach.oneAndAHalf => '1 1/2',
+    };
+    _caption(canvas, peak + const Offset(0, -10), words, alpha);
+  }
+
+  /// A vibrato wiggle along the note's tail.
+  void _wavy(Canvas canvas, Offset here, double length, Paint ink) {
+    final path = Path()..moveTo(here.dx + _radius, here.dy);
+    const step = 6.0;
+    var x = here.dx + _radius;
+    var up = true;
+    while (x < here.dx + length) {
+      x += step;
+      path.relativeQuadraticBezierTo(step / 2, up ? -4 : 4, step, 0);
+      up = !up;
+    }
+    canvas.drawPath(path, ink);
+  }
+
+  void _caption(Canvas canvas, Offset at, String words, double alpha) {
+    final laid = ink.text(
+      words,
+      color: neck.ink.withValues(alpha: alpha),
+      size: 11,
+      weight: FontWeight.w600,
+    );
+    laid.paint(canvas, at - Offset(laid.width / 2, laid.height));
+  }
+
+  /// The note this one is joined to: the latest earlier note on the
+  /// same string. The walk stops after a few moments, because a slur
+  /// never reaches back across a whole song.
+  TabNote? _noteBefore(SongMoment moment, TabNote note) {
+    final moments = run.timeline.moments;
+    var index = run.timeline.firstAtOrAfter(moment.timeMs) - 1;
+    var looked = 0;
+    while (index >= 0 && looked < 24) {
+      looked++;
+      for (final earlier in moments[index].notes) {
+        if (earlier.string == note.string && earlier.timeMs < note.timeMs) {
+          return earlier;
+        }
+      }
+      index--;
+    }
+    return null;
   }
 
   /// A ring outside the note. Green is a hit, gold is early or late,
@@ -829,8 +1027,7 @@ class StagePainter extends CustomPainter {
   /// Before the first Play, a quiet line saying which key starts it and
   /// when a note is meant to be played.
   void _paintRestHint(Canvas canvas) {
-    final atRest =
-        !run.playing && !run.finished && _position <= run.restMs + 1;
+    final atRest = !run.playing && !run.finished && _position <= run.restMs + 1;
     if (!atRest || run.timeline.moments.isEmpty) return;
     final hint = ink.text(
       'Press Space, then play each note as the line touches it',

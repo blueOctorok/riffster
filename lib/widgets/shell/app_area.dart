@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/instrument.dart';
@@ -24,7 +25,9 @@ enum AppArea {
       home || songs || library || practice => true,
       // Build is the chord book so far, and that is guitar shapes.
       build => instrument == Instrument.guitar,
-      create => false,
+      // The download stays on Soon. A debug build is where Create
+      // runs, because that is the only build that can read the key.
+      create => kDebugMode,
     };
   }
 }

@@ -1,8 +1,13 @@
 import '../models/instrument.dart';
 import '../models/tab_note.dart';
+import '../models/technique.dart';
 
 /// A note before anyone has said where on the neck it is played.
-typedef Pitch = ({int timeMs, int durationMs, int midi});
+///
+/// [technique] is null for a plain picked note. A hammer-on, pull-off,
+/// or slide uses it to stay on one string, which is a choice about
+/// where the note sits, so it has to be known before the frets are.
+typedef Pitch = ({int timeMs, int durationMs, int midi, Technique? technique});
 
 /// The highest fret a note is ever placed on. Some necks go to 24, but
 /// every bass and every guitar has these.
@@ -57,7 +62,7 @@ List<TabNote> placeOnNeck(
   // The cheapest way to reach each place the latest note can be played.
   var routes = <_Route>[];
   for (final pitch in pitches) {
-    final spots = _spotsFor(pitch.midi, instrument);
+    final spots = _spotsFor(pitch.midi, instrument, pitch.technique);
     if (spots.isEmpty) {
       throw ArgumentError.value(
         pitch.midi,
@@ -66,7 +71,18 @@ List<TabNote> placeOnNeck(
       );
     }
     final before = routes;
-    routes = [for (final spot in spots) _cheapestRouteTo(spot, before)];
+    routes = [
+      for (final spot in spots)
+        if (_allowed(spot, before, pitch.technique, instrument))
+          _cheapestRouteTo(spot, before, pitch.technique, instrument),
+    ];
+    if (routes.isEmpty) {
+      throw ArgumentError.value(
+        pitch.technique?.attack,
+        'technique',
+        'cannot be played on the way to ${pitch.midi}',
+      );
+    }
   }
   if (routes.isEmpty) return const [];
 
@@ -89,6 +105,7 @@ List<TabNote> placeOnNeck(
         fret: placed[i].fret,
         durationMs: pitches[i].durationMs,
         midi: pitches[i].midi,
+        technique: pitches[i].technique,
       ),
   ];
 }
@@ -115,12 +132,14 @@ class _Route {
   final _Route? before;
 }
 
-List<_Spot> _spotsFor(int midi, Instrument instrument) {
+List<_Spot> _spotsFor(int midi, Instrument instrument, Technique? technique) {
   final open = instrument.openStringMidi;
   final spots = <_Spot>[];
   for (var index = 0; index < open.length; index++) {
     final fret = midi - open[index];
     if (fret < 0 || fret > topPlacedFret) continue;
+    // A bend or a vibrato needs a finger on the string.
+    if (fret == 0 && (technique?.needsAFret ?? false)) continue;
     // A fretted note can sit under any of the four fingers, which is
     // four places the hand could be. An open string needs no finger, so
     // the hand can be anywhere at all.
@@ -133,12 +152,52 @@ List<_Spot> _spotsFor(int midi, Instrument instrument) {
   return spots;
 }
 
-_Route _cheapestRouteTo(_Spot spot, List<_Route> before) {
+/// True when [spot] can follow at least one way of having played the
+/// note before, given what [technique] asks of the hand.
+bool _allowed(
+  _Spot spot,
+  List<_Route> before,
+  Technique? technique,
+  Instrument instrument,
+) {
+  if (before.isEmpty) return !(technique?.staysOnTheString ?? false);
+  if (!(technique?.staysOnTheString ?? false)) return true;
+  for (final route in before) {
+    if (_joins(route.spot, spot, technique!, instrument)) return true;
+  }
+  return false;
+}
+
+/// A hammer goes up the same string, a pull goes down it, and a slide
+/// travels either way without leaving the string.
+bool _joins(_Spot from, _Spot to, Technique technique, Instrument instrument) {
+  if (from.string != to.string) return false;
+  final open = instrument.openStringMidi[from.string - 1];
+  final rising = (open + to.fret) - (open + from.fret);
+  return switch (technique.attack) {
+    Attack.hammerOn => rising > 0,
+    Attack.pullOff => rising < 0,
+    Attack.legatoSlide || Attack.shiftSlide => rising != 0,
+    Attack.picked || Attack.tap => true,
+  };
+}
+
+_Route _cheapestRouteTo(
+  _Spot spot,
+  List<_Route> before,
+  Technique? technique,
+  Instrument instrument,
+) {
   final own = spot.fret * _fretHeightCost;
   if (before.isEmpty) return _Route(spot, own, null);
   _Route? best;
   var bestCost = double.infinity;
   for (final route in before) {
+    if (technique != null &&
+        technique.staysOnTheString &&
+        !_joins(route.spot, spot, technique, instrument)) {
+      continue;
+    }
     final cost = route.cost + _moveCost(route.spot, spot);
     if (cost < bestCost) {
       bestCost = cost;

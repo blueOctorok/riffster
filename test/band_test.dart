@@ -43,11 +43,7 @@ void main() {
       for (final item in builtInSongs) item.song,
       for (final instrument in Instrument.values) ...[
         warmUpFor(instrument),
-        practiceLine(
-          instrument: instrument,
-          pitchClass: 3,
-          kind: LineKind.blues,
-        ),
+        practiceLine(instrument: instrument, kind: LineKind.blues),
         practiceDrill(
           instrument: instrument,
           pitchClass: 10,
@@ -160,7 +156,6 @@ void main() {
   test('the band holds the chord of the scale being practised', () {
     final line = practiceLine(
       instrument: Instrument.guitar,
-      pitchClass: 9,
       kind: LineKind.minorPentatonic,
     );
     final band = bandFor(line, seat: BandSeat.lead);

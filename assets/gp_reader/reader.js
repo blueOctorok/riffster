@@ -98,6 +98,8 @@ function notesForTrack(score, track) {
             fret: onString ? Math.round(note.fret) : 0,
             midi: Math.round(note.realValue),
             finger: onString ? frettingFinger(note) : null,
+            // The same codes a song file stores. Null is a plain note.
+            technique: onString ? techniqueOf(note, beat) : null,
           };
           sounding.set(note, entry);
           pending.push(entry);
@@ -118,8 +120,58 @@ function notesForTrack(score, track) {
       fret: note.fret,
       midi: note.midi,
       finger: note.finger,
+      technique: note.technique,
     };
   });
+}
+
+// alphaTab's names, checked against assets/gp_reader/alphatab.min.js.
+// Bend values are quarter-semitones: 4 is one semitone, a half bend.
+// BendType: Bend 2, Release 3, BendRelease 4, Hold 5, Prebend 6,
+// PrebendBend 7, PrebendRelease 8.
+// SlideOutType: Shift 1, Legato 2.
+// HarmonicType: Natural 1, Artificial 2, Pinch 3, Tap 4, Semi 5, Feedback 6.
+function techniqueOf(note, beat) {
+  const parts = [];
+  let attack = null;
+  if (note.isLeftHandTapped) attack = "t";
+  else if (note.slideOrigin) {
+    const kind = note.slideOrigin.slideOutType;
+    if (kind === 2) attack = "ls";
+    else if (kind === 1) attack = "ss";
+  }
+  if (!attack && note.isHammerPullDestination && note.hammerPullOrigin) {
+    attack = note.hammerPullOrigin.fret < note.fret ? "h" : "p";
+  }
+  if (attack) parts.push(attack);
+
+  if (note.hasBend && note.maxBendPoint) {
+    const semis = note.maxBendPoint.value / 4;
+    const reach = semis >= 2.5 ? 3 : semis >= 1.5 ? 2 : 1;
+    const shape = note.bendType === 8
+      ? "pr"
+      : note.bendType === 6 || note.bendType === 7
+        ? "p"
+        : note.bendType === 3 || note.bendType === 4
+          ? "r"
+          : "";
+    parts.push("b" + reach + shape);
+  }
+  if (note.vibrato) parts.push("~");
+  if (beat.isTremolo) parts.push("tp");
+  if (note.accentuated) parts.push(">");
+  if (note.isPalmMute) parts.push("pm");
+  if (note.isDead) parts.push("x");
+  if (note.isLetRing) parts.push("lr");
+  if (note.isStaccato) parts.push("st");
+  if (note.isGhost) parts.push("gh");
+  if (note.harmonicType === 2 || note.harmonicType === 3 || note.harmonicType === 6) {
+    parts.push("ph");
+  } else if (note.harmonicType) {
+    parts.push("nh");
+  }
+  if (note.isTrill) parts.push("tr");
+  return parts.length === 0 ? null : parts.join(",");
 }
 
 // Index 1, middle 2, ring 3, pinky 4. Thumb and "unknown" stay hollow.

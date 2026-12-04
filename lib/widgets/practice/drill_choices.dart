@@ -6,7 +6,7 @@ import '../segment_switch.dart';
 import 'practice_chip.dart';
 
 /// Scales, drills, or finding a named note. The stage holds one of them.
-enum PracticePage { scales, drills, find }
+enum PracticePage { scales, drills, techniques, find }
 
 /// The three pages, kept narrow so the switch does not span the stage.
 class PracticePageSwitch extends StatelessWidget {
@@ -24,12 +24,13 @@ class PracticePageSwitch extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: SizedBox(
-        width: 380,
+        width: 520,
         child: SegmentSwitch<PracticePage>(
           choices: PracticePage.values,
           label: (page) => switch (page) {
             PracticePage.scales => 'Scales',
             PracticePage.drills => 'Drills',
+            PracticePage.techniques => 'Techniques',
             PracticePage.find => 'Find',
           },
           choiceKey: (page) => Key('practice-${page.name}'),

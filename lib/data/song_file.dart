@@ -2,11 +2,13 @@ import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
 import '../models/tab_note.dart';
 import '../models/tab_song.dart';
+import '../models/technique.dart';
 
 /// A song as it is written to a Library file.
 ///
 /// A long song is thousands of notes, so a note is a short list and not
-/// a named map: `[time, string, fret, length, pitch, finger]`. A bar is
+/// a named map: `[time, string, fret, length, pitch, finger]`, and a
+/// seventh entry when the note has a technique. A bar is
 /// `[start, end, beats]`. That keeps a file a fifth of the size.
 Map<String, Object?> songToJson(TabSong song) {
   return {
@@ -16,19 +18,7 @@ Map<String, Object?> songToJson(TabSong song) {
     'bars': [
       for (final bar in song.bars) [bar.startMs, bar.endMs, bar.beats],
     ],
-    'notes': [
-      for (final note in song.notes)
-        [
-          note.timeMs,
-          note.string,
-          note.fret,
-          note.durationMs,
-          note.midi,
-          // By name, so the file still reads if the fingers are ever
-          // listed in another order.
-          note.finger?.name,
-        ],
-    ],
+    'notes': [for (final note in song.notes) _noteRow(note)],
   };
 }
 
@@ -72,23 +62,51 @@ SongBar? _barFrom(Object? row) {
   return null;
 }
 
+/// Six numbers for a plain note. A seventh string when it has a
+/// technique, so a file from before techniques still reads.
+List<Object?> _noteRow(TabNote note) {
+  final code = techniqueCode(note.technique);
+  return [
+    note.timeMs,
+    note.string,
+    note.fret,
+    note.durationMs,
+    note.midi,
+    // By name, so the file still reads if the fingers are ever
+    // listed in another order.
+    note.finger?.name,
+    ?code,
+  ];
+}
+
 TabNote? _noteFrom(Object? row) {
-  if (row case [
-    final int timeMs,
-    final int string,
-    final int fret,
-    final int durationMs,
-    final int midi,
-    final Object? finger,
-  ]) {
-    return TabNote(
-      timeMs: timeMs,
-      string: string,
-      fret: fret,
-      durationMs: durationMs,
-      midi: midi,
-      finger: FrettingFinger.values.asNameMap()[finger],
-    );
+  if (row is! List || (row.length != 6 && row.length != 7)) return null;
+  if (row[0] is! int ||
+      row[1] is! int ||
+      row[2] is! int ||
+      row[3] is! int ||
+      row[4] is! int) {
+    return null;
   }
-  return null;
+  final finger = row[5];
+  if (finger != null && finger is! String) return null;
+  Technique? technique;
+  if (row.length == 7) {
+    final code = row[6];
+    if (code is! String) return null;
+    try {
+      technique = techniqueFromCode(code);
+    } on FormatException {
+      return null;
+    }
+  }
+  return TabNote(
+    timeMs: row[0] as int,
+    string: row[1] as int,
+    fret: row[2] as int,
+    durationMs: row[3] as int,
+    midi: row[4] as int,
+    finger: FrettingFinger.values.asNameMap()[finger],
+    technique: technique,
+  );
 }

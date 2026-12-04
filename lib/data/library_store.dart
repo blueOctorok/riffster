@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/tab_song.dart';
+import '../music/song_level.dart';
 import 'library_item.dart';
 import 'originals.dart';
 import 'song_file.dart';
@@ -74,7 +75,9 @@ class LibraryStore {
   /// Takes one of the player's own songs out, with its scores.
   Future<void> remove(LibraryItem item) async {
     if (_yours.remove(item.id) == null) return;
-    _best.remove(item.id);
+    for (final level in SongLevel.values) {
+      _best.remove(_scoreKey(item.id, level));
+    }
     await (_delete('${item.id}.json'), _writeScores()).wait;
   }
 
@@ -89,18 +92,35 @@ class LibraryStore {
     ];
   }
 
-  /// Notes a finished run of the song called [id]. Only a score better
-  /// than the one kept for that speed changes anything, and a song that
-  /// is not in the Library keeps no score.
+  /// The best share of notes on time at [level], at any speed.
+  ///
+  /// Null when that level has never been played through. A score saved
+  /// before levels existed is the hard one: it was stored under the
+  /// plain song id, which is still the hard key.
+  int? bestOnTime(String id, SongLevel level) {
+    final bySpeed = _best[_scoreKey(id, level)];
+    if (bySpeed == null || bySpeed.isEmpty) return null;
+    var best = 0;
+    for (final score in bySpeed.values) {
+      if (score > best) best = score;
+    }
+    return best;
+  }
+
+  /// Notes a finished run of the song called [id] at [level]. Only a
+  /// score better than the one kept for that speed changes anything,
+  /// and a song that is not in the Library keeps no score. Hard is
+  /// stored under the plain id, so older score files still match.
   Future<void> recordRun(
     String id, {
     required double speed,
     required double accuracy,
+    SongLevel level = SongLevel.hard,
   }) async {
     if (!items.any((item) => item.id == id)) return;
     final speedPercent = (speed * 100).round();
     final onTimePercent = (accuracy * 100).round();
-    final bySpeed = _best.putIfAbsent(id, () => {});
+    final bySpeed = _best.putIfAbsent(_scoreKey(id, level), () => {});
     if (onTimePercent <= (bySpeed[speedPercent] ?? -1)) return;
     bySpeed[speedPercent] = onTimePercent;
     await _writeScores();
@@ -172,6 +192,13 @@ class LibraryStore {
 }
 
 const _scoresFile = 'scores.json';
+
+/// Hard keeps the plain id, so a score file from before levels still
+/// belongs to the hard song.
+String _scoreKey(String id, SongLevel level) {
+  if (level == SongLevel.hard) return id;
+  return '$id@${level.name}';
+}
 
 Future<Object?> _decoded(File file) async {
   try {

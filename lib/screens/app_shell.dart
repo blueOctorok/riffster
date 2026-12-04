@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../create/claude_create.dart';
 import '../audio/band_player.dart';
 import '../audio/clip_recorder.dart';
 import '../audio/guitar_ear.dart';
@@ -24,11 +25,18 @@ import '../music/chord_catalog.dart';
 import '../music/chord_lane.dart';
 import '../music/drill_line.dart';
 import '../music/find_note.dart';
+import '../music/lane_marks.dart';
 import '../music/scale_line.dart';
+import '../music/song_level.dart';
+import '../music/technique_line.dart';
 import '../music/practice_run.dart';
+import '../models/technique.dart';
 import '../theme/neck_theme.dart';
 import '../theme/riffster_theme.dart';
+import '../widgets/build/note_neck.dart';
 import '../widgets/chord_lane_bar.dart';
+import '../widgets/create/create_form.dart';
+import '../widgets/segment_switch.dart';
 import '../widgets/chord_palette.dart';
 import '../widgets/chord_picker.dart';
 import '../widgets/finger_colors.dart';
@@ -36,6 +44,8 @@ import '../widgets/practice/band_controls.dart';
 import '../widgets/practice/drill_choices.dart';
 import '../widgets/practice/find_note_view.dart';
 import '../widgets/practice/line_choices.dart';
+import '../widgets/practice/practice_chip.dart';
+import '../widgets/practice/technique_choices.dart';
 import '../widgets/practice/feedback_strip.dart';
 import '../widgets/practice/run_summary_card.dart';
 import '../widgets/practice/timing_check_dialog.dart';
@@ -91,6 +101,11 @@ class _AppShellState extends State<AppShell>
   /// own run. Leaving one and coming back finds its place, its marks,
   /// and its loop exactly as they were.
   late final PracticeRun _songRun;
+
+  /// The song as it was loaded, which is the hard version. Easy and
+  /// medium are worked out from this, so a level change can come back.
+  late TabSong _hardSong;
+  var _songLevel = SongLevel.hard;
   final _laneRun = PracticeRun(songFromLane(const []));
   late final PracticeRun _practiceRun;
 
@@ -104,6 +119,8 @@ class _AppShellState extends State<AppShell>
   var _drillBars = DrillBars.four;
   var _noteValue = NoteValue.eighth;
   var _drillLevel = DrillLevel.easy;
+  var _techniqueLevel = DrillLevel.easy;
+  final _techniqueKinds = <TechniqueKind>{TechniqueKind.hammerOn};
 
   /// The ticker reports time since it started. The run wants the time
   /// since the last frame, so the last reading is kept to subtract.
@@ -130,7 +147,13 @@ class _AppShellState extends State<AppShell>
   /// is open, so leaving and coming back does not dump you on Open.
   var _group = ChordGroup.open;
   var _section = '';
-  final _lane = <LaneChord>[];
+  final _lane = <LanePiece>[];
+
+  /// Notes, instead of the chord book, and how long a new one is.
+  var _laneNotes = false;
+  var _laneTempo = 60;
+  var _laneValue = LaneValue.quarter;
+  int? _laneSelected;
   var _opening = false;
 
   /// The bars the song's loop covers, counted from zero. A null end
@@ -195,7 +218,8 @@ class _AppShellState extends State<AppShell>
   void initState() {
     super.initState();
     final instrument = _store.instrument ?? offeredInstruments.first;
-    _songRun = PracticeRun(warmUpFor(instrument));
+    _hardSong = warmUpFor(instrument);
+    _songRun = PracticeRun(_hardSong);
     _practiceRun = PracticeRun(_practiceSong(instrument));
     _find = FindNote(instrument: instrument);
     _ticker = createTicker(_onTick);
@@ -215,7 +239,10 @@ class _AppShellState extends State<AppShell>
     _ear.onPluck = _onPluck;
     _ear.onSound = _clips?.add;
     _ear.onLevel = (level) => _level.value = level;
-    _ear.onTone = (hertz) => _tone.value = hertz;
+    _ear.onTone = (hertz) {
+      _tone.value = hertz;
+      if (hertz != null) _run.hearPitch(hertz);
+    };
     _ear.onReady = _onReady;
     _ear.onSilent = (silent) {
       if (mounted) setState(() => _inputSilent = silent);
@@ -334,6 +361,7 @@ class _AppShellState extends State<AppShell>
           libraryIdOf(_songRun.song),
           speed: _songRun.scoredSpeed,
           accuracy: _songRun.summary.accuracy,
+          level: _songLevel,
         ),
       );
     }
@@ -347,7 +375,7 @@ class _AppShellState extends State<AppShell>
     return route == null ? null : _store.inputDelayMs(route);
   }
 
-  void _onPluck(int? midi, double agoMs) {
+  void _onPluck(int? midi, double agoMs, {bool picked = true}) {
     if (!mounted) return;
     if (_finding) {
       _find.play(midi);
@@ -362,7 +390,7 @@ class _AppShellState extends State<AppShell>
     final cableMs =
         _measuredDelayMs ?? _input?.latencyMs.toDouble() ?? inputLatencyMs;
     final sinceFrameMs = _sinceFrame.elapsedMicroseconds / 1000;
-    _run.pluck(midi, latencyMs: cableMs + agoMs - sinceFrameMs);
+    _run.pluck(midi, latencyMs: cableMs + agoMs - sinceFrameMs, picked: picked);
   }
 
   /// Ticks once on each beat of the count-in, higher on the first.
@@ -452,21 +480,25 @@ class _AppShellState extends State<AppShell>
 
   /// The line the Practice stage is showing: a scale, or a drill.
   TabSong _practiceSong(Instrument instrument) {
-    if (_practicePage == PracticePage.drills) {
-      return practiceDrill(
+    return switch (_practicePage) {
+      PracticePage.drills => practiceDrill(
         instrument: instrument,
         pitchClass: _pitchClass,
         kind: _drillKind,
         bars: _drillBars,
         value: _noteValue,
         level: _drillLevel,
-      );
-    }
-    return practiceLine(
-      instrument: instrument,
-      pitchClass: _pitchClass,
-      kind: _lineKind,
-    );
+      ),
+      PracticePage.techniques => techniqueLine(
+        instrument: instrument,
+        kinds: _techniqueKinds,
+        level: _techniqueLevel,
+      ),
+      PracticePage.scales || PracticePage.find => practiceLine(
+        instrument: instrument,
+        kind: _lineKind,
+      ),
+    };
   }
 
   /// Puts the current root and shape on the Practice stage, for the
@@ -487,8 +519,10 @@ class _AppShellState extends State<AppShell>
 
   /// Puts [song] on the stage. It does not change which area is open.
   void _loadSong(TabSong song) {
+    _hardSong = song;
     _songRun.load(song);
     setState(() {
+      _songLevel = SongLevel.hard;
       _loopFromBar = 0;
       _loopToBar = null;
     });
@@ -577,7 +611,10 @@ class _AppShellState extends State<AppShell>
   /// the playhead where it is, so a chord can be dropped mid-loop.
   void _rebuildLane({required bool keepPlace}) {
     final wasLooping = _laneRun.loop != null;
-    _laneRun.load(songFromLane(_lane), keepPlace: keepPlace);
+    _laneRun.load(
+      songFromLane(_lane, tempoBpm: _laneTempo),
+      keepPlace: keepPlace,
+    );
     // Loading clears the loop, and the lane's length has changed anyway.
     if (wasLooping) _laneRun.loop = _loopRange();
     setState(() {});
@@ -593,6 +630,7 @@ class _AppShellState extends State<AppShell>
       final placed = _lane.removeAt(from);
       _lane.insert(index > from ? index - 1 : index, placed);
     }
+    _laneSelected = null;
     _rebuildLane(keepPlace: true);
   }
 
@@ -603,7 +641,49 @@ class _AppShellState extends State<AppShell>
 
   void _removeLane(int index) {
     _lane.removeAt(index);
+    final selected = _laneSelected;
+    if (selected != null) {
+      if (selected == index) {
+        _laneSelected = null;
+      } else if (selected > index) {
+        _laneSelected = selected - 1;
+      }
+    }
     _rebuildLane(keepPlace: false);
+  }
+
+  void _addLaneNote(int string, int fret) {
+    _lane.add(
+      LaneNote(
+        string: string,
+        fret: fret,
+        durationMs: _laneValue.msAt(_laneTempo),
+      ),
+    );
+    _laneSelected = _lane.length - 1;
+    _rebuildLane(keepPlace: true);
+  }
+
+  void _addLaneRest() {
+    _lane.add(LaneRest(durationMs: _laneValue.msAt(_laneTempo)));
+    _laneSelected = null;
+    _rebuildLane(keepPlace: true);
+  }
+
+  void _setLaneTechnique(Technique? technique) {
+    final index = _laneSelected;
+    if (index == null || index >= _lane.length) return;
+    final piece = _lane[index];
+    if (piece is! LaneNote) return;
+    piece.technique = technique;
+    _rebuildLane(keepPlace: true);
+  }
+
+  void _chooseSongLevel(SongLevel level) {
+    if (level == _songLevel) return;
+    setState(() => _songLevel = level);
+    _songRun.load(songAtLevel(_hardSong, level));
+    _syncTicker();
   }
 
   /// The keys that work anywhere on the screen. Wrapping the screen in
@@ -681,6 +761,14 @@ class _AppShellState extends State<AppShell>
                           child: switch (_area) {
                             AppArea.home => _home(),
                             AppArea.library => _libraryPage(),
+                            AppArea.create => CreateForm(
+                              instrument: _songRun.song.instrument,
+                              send: askClaude,
+                              onSong: (song) {
+                                _loadSong(song);
+                                _go(AppArea.songs);
+                              },
+                            ),
                             _ => _stagePage(),
                           },
                         ),
@@ -837,7 +925,18 @@ class _AppShellState extends State<AppShell>
             children: [
               Expanded(child: _SongHeading(song: song)),
               if (!_building && !_practicing) ...[
-                const SizedBox(width: 20),
+                const SizedBox(width: 16),
+                SizedBox(
+                  width: 220,
+                  child: SegmentSwitch<SongLevel>(
+                    choices: SongLevel.values,
+                    label: (level) => level.label,
+                    choiceKey: (level) => Key('song-level-${level.name}'),
+                    selected: _songLevel,
+                    onSelected: _chooseSongLevel,
+                  ),
+                ),
+                const SizedBox(width: 12),
                 OutlinedButton(
                   onPressed: _opening ? null : _open,
                   child: Text(_opening ? 'Opening…' : 'Open'),
@@ -853,11 +952,29 @@ class _AppShellState extends State<AppShell>
             const SizedBox(height: 14),
             if (_practicePage == PracticePage.scales)
               LineChoices(
-                pitchClass: _pitchClass,
                 kind: _lineKind,
-                onPitchClass: (pitchClass) =>
-                    _chooseLine(pitchClass: pitchClass),
                 onKind: (kind) => _chooseLine(kind: kind),
+              )
+            else if (_practicePage == PracticePage.techniques)
+              TechniqueChoices(
+                kinds: _techniqueKinds,
+                level: _techniqueLevel,
+                onToggle: (kind) {
+                  setState(() {
+                    if (_techniqueKinds.contains(kind)) {
+                      if (_techniqueKinds.length > 1) {
+                        _techniqueKinds.remove(kind);
+                      }
+                    } else {
+                      _techniqueKinds.add(kind);
+                    }
+                  });
+                  _loadPractice();
+                },
+                onLevel: (level) {
+                  setState(() => _techniqueLevel = level);
+                  _loadPractice();
+                },
               )
             else
               DrillChoices(
@@ -934,30 +1051,113 @@ class _AppShellState extends State<AppShell>
   }
 
   List<Widget> _chordBook() {
+    final selected = _laneSelected;
+    final offers = selected == null
+        ? const <LaneChip>{}
+        : chipsForLane(_lane, selected);
+    final current = selected != null && selected < _lane.length
+        ? _lane[selected]
+        : null;
     return [
-      ChordPicker(
-        group: _group,
-        section: _section,
-        onGroup: (group) => setState(() {
-          _group = group;
-          _section = '';
-        }),
-        onSection: (section) => setState(() => _section = section),
+      SizedBox(
+        width: 220,
+        child: SegmentSwitch<bool>(
+          choices: const [false, true],
+          label: (notes) => notes ? 'Notes' : 'Chords',
+          choiceKey: (notes) => Key(notes ? 'build-notes' : 'build-chords'),
+          selected: _laneNotes,
+          onSelected: (notes) => setState(() => _laneNotes = notes),
+        ),
       ),
-      const SizedBox(height: 8),
-      const Text(
-        'X muted · O open · 1 index, 2 middle, 3 ring, 4 pinky',
-        style: RiffText.label,
-      ),
-      const SizedBox(height: 8),
-      ChordPalette(blocks: blocksIn(_group, activeSection(_group, _section))),
       const SizedBox(height: 10),
+      if (!_laneNotes) ...[
+        ChordPicker(
+          group: _group,
+          section: _section,
+          onGroup: (group) => setState(() {
+            _group = group;
+            _section = '';
+          }),
+          onSection: (section) => setState(() => _section = section),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'X muted · O open · 1 index, 2 middle, 3 ring, 4 pinky',
+          style: RiffText.label,
+        ),
+        const SizedBox(height: 8),
+        ChordPalette(blocks: blocksIn(_group, activeSection(_group, _section))),
+      ] else ...[
+        NoteNeck(instrument: Instrument.guitar, onFret: _addLaneNote),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final value in LaneValue.values)
+              PracticeChip(
+                key: Key('lane-value-${value.name}'),
+                label: value.label,
+                selected: value == _laneValue,
+                onTap: () => setState(() => _laneValue = value),
+              ),
+            PracticeChip(
+              key: const Key('lane-rest'),
+              label: 'Rest',
+              selected: false,
+              onTap: _addLaneRest,
+            ),
+          ],
+        ),
+      ],
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final tempo in const [60, 80, 100, 120])
+            PracticeChip(
+              key: Key('lane-tempo-$tempo'),
+              label: '$tempo',
+              selected: tempo == _laneTempo,
+              onTap: () {
+                setState(() => _laneTempo = tempo);
+                _rebuildLane(keepPlace: true);
+              },
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
       ChordLaneBar(
         lane: _lane,
+        selected: _laneSelected,
+        onSelect: (index) => setState(() => _laneSelected = index),
         onDrop: _acceptLane,
         onDuration: _setLaneDuration,
         onRemove: _removeLane,
       ),
+      if (current is LaneNote) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            PracticeChip(
+              key: const Key('lane-plain'),
+              label: 'Plain',
+              selected: current.technique == null,
+              onTap: () => _setLaneTechnique(null),
+            ),
+            for (final chip in LaneChip.values)
+              if (offers.contains(chip))
+                PracticeChip(
+                  key: Key('lane-chip-${chip.name}'),
+                  label: chip.label,
+                  selected: current.technique == techniqueOfChip(chip),
+                  onTap: () => _setLaneTechnique(techniqueOfChip(chip)),
+                ),
+          ],
+        ),
+      ],
       const SizedBox(height: 14),
     ];
   }

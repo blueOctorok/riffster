@@ -1,13 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riffster/models/instrument.dart';
 import 'package:riffster/models/tab_note.dart';
+import 'package:riffster/models/technique.dart';
 import 'package:riffster/music/place_on_neck.dart';
 
 /// Quarter notes at 100 bpm, one for each pitch.
 List<Pitch> _line(List<int> midis) {
   return [
     for (var i = 0; i < midis.length; i++)
-      (timeMs: i * 600, durationMs: 500, midi: midis[i]),
+      (timeMs: i * 600, durationMs: 500, midi: midis[i], technique: null),
   ];
 }
 
@@ -108,6 +109,52 @@ void main() {
   test('a pitch the neck does not have is an error', () {
     expect(() => _onBass([27]), throwsArgumentError);
     expect(() => _onBass([43 + topPlacedFret + 1]), throwsArgumentError);
+  });
+
+  test('a hammer-on stays on the string and goes up', () {
+    final placed = placeOnNeck([
+      (timeMs: 0, durationMs: 400, midi: 28, technique: null),
+      (
+        timeMs: 500,
+        durationMs: 400,
+        midi: 31,
+        technique: const Technique(attack: Attack.hammerOn),
+      ),
+    ], instrument: Instrument.bass);
+
+    expect(placed[0].string, placed[1].string);
+    expect(placed[1].fret, greaterThan(placed[0].fret));
+    expect(placed[1].technique!.attack, Attack.hammerOn);
+  });
+
+  test('a pull-off that would have to go up is refused', () {
+    expect(
+      () => placeOnNeck([
+        (timeMs: 0, durationMs: 400, midi: 28, technique: null),
+        (
+          timeMs: 500,
+          durationMs: 400,
+          midi: 31,
+          technique: const Technique(attack: Attack.pullOff),
+        ),
+      ], instrument: Instrument.bass),
+      throwsArgumentError,
+    );
+  });
+
+  test('a bend is never left on an open string', () {
+    // 41 is the F just above the guitar's low E, which is also the
+    // open string of nothing else at fret 0.
+    final placed = placeOnNeck([
+      (
+        timeMs: 0,
+        durationMs: 400,
+        midi: 41,
+        technique: const Technique(bend: Bend(reach: BendReach.full)),
+      ),
+    ], instrument: Instrument.guitar);
+
+    expect(placed.single.fret, greaterThan(0));
   });
 
   test('no notes in is no notes out', () {

@@ -1,5 +1,35 @@
 # Changes
 
+## 2026-12-03 — Techniques, on the note and on every screen
+
+A note can now say how it is played: hammer-on, pull-off, tap, slide, bend, vibrato, tremolo picking, accent, palm mute, and a fret-hand mute. A Guitar Pro file can also bring let ring, staccato, a ghost note, a harmonic, or a trill. A note with none of that still draws, plays, saves, and scores exactly as it did.
+
+The mark lives on the note (`lib/models/technique.dart`) and nowhere else. A saved song grows an optional seventh field, so an older file still opens. Riff text uses the same short codes after `@`, such as `A2:.5@h` or `D3:1@b2~`.
+
+- **The stage** draws the usual tab signs: H, P, T, a slide line, a bend arrow, a wavy vibrato, tremolo slashes, a palm-mute line, an X for a muted fret, and an accent. The picture is `build/stage_previews/guitar_techniques.png`.
+- **A Guitar Pro file** sends the technique through `assets/gp_reader/reader.js`. The names were checked against the alphaTab copy in that folder. An unknown code is dropped and the note is kept.
+- **Scoring** does not change Hit, Early, Late, or Miss. A technique the guitar can prove gets its own line on the end card, such as "Bends 6 of 8". Proved: hammer-on, pull-off, legato slide, bend, vibrato, tremolo. Timing only, so a right note is never marked wrong: tap, palm mute, accent, shift slide, chords, double stops, power chords, and a fret-hand mute. The pass marks are first guesses and have not been tuned: a bend within 0.35 semitones, a vibrato wider than 0.2, and 4 picks inside a tremolo note (`lib/music/technique_score.dart`). The detector already knew a pitch change with no attack. It now says so. That is a flag on the pluck it already made, not a new object per sample. It was not timed.
+- **Practice** has a Techniques page beside Scales, Drills, and Find. Thirteen lessons, one or several mixed a bar at a time, Easy, Medium, or Hard. Each is about a minute, up the neck and back. There is no key to pick.
+- **The songs that ship** are written once, at Hard. The marks are attached after the frets are chosen. A hammer written in the text can only be placed when the note before it landed on a string that can also play the next pitch, and the placer is the one that picks the string. Iron Horse is palm muted. A ballad or a melody gets one bend and vibrato. Funk slides where two notes landed on one string. A rock line hammers and pulls on the small moves. Medium keeps the hammer, the pull, the slide, the palm mute, and the accent. Easy is plain notes. A bend that comes off becomes the note it was bending to. The song screen has an Easy / Medium / Hard switch. The Library keeps a best score for each level. A score saved before this is the hard one, because hard still uses the old id.
+- **Build** has a Chords / Notes switch. Chords is the book, unchanged. Notes is a neck, frets 0 to 12. A click drops that note. Quarter, eighth, and sixteenth follow the lane tempo, and a rest can be dropped too. The chips on a selected note offer only what that note can do: no hammer on the first note, no bend on an open string.
+- **Create** is a form, in a debug build only. It asks for a lick, a riff, or an exercise, then a key, a tempo, a level, a length, a feel, which techniques to feature, and a line about the sound. Claude replies in the same riff text, plus a chord chart, so the reply goes through the same reader and gets a band. The app checks that the bars add up, every note is on the neck, and every technique is playable. A bad reply is asked for once more, then refused in plain words. The prompt says to write original material and never a named song's melody or signature part. The key is the environment variable `RIFFSTER_ANTHROPIC_KEY` on this machine. A release build does not read it, and the download's rail still says Soon.
+
+Checked: `dart analyze` is clean and 259 tests pass. The technique preview was looked at: hammer, pull, slide, a full bend, vibrato, tremolo with a palm mute, an X, and a tap all show. The Windows release build finished with warnings as errors, in 27 seconds. A CMake note from the web view plugin was already there and is not from this work.
+
+Not checked, because it needs a guitar and ears: whether a bend, a hammer, and a vibrato are judged fairly, whether the signs read well while a song scrolls, and whether a Create reply is worth playing. The pass marks stay first guesses until these clips exist. Record them with the debug clip button, one each: a picked note, a hammer-on, a pull-off, a legato slide, a half bend, a full bend, vibrato, tremolo picking, a palm-muted chug, and a fret-hand mute.
+
+The Windows zip was rebuilt the same day, 4 December 2026, 18 MB. It also carries the neck-length scales.
+
+## 2026-12-03 — Scales run the whole neck
+
+A scale was one octave up and back, about 11 seconds, and a different one for every key. Practice now has one of each shape. Major shapes are in G and minor shapes are in A. A few notes on each string, then the hand moves up and does it again, out to the 12th fret, and back down the same way. A pentatonic is two notes a string. A major or minor scale is three. The 12th fret is the octave, so the patterns past it are these patterns again. The root chips are gone from the scale page. Drills still have a key and a short length.
+
+The frets are written out in `practiceLine`. The placer looks for the smallest hand move, and this exercise is the long moves up a string.
+
+Checked: the scale tests and the Practice widget test. A guitar's A minor pentatonic is over 40 seconds.
+
+Shipped in the 4 December 2026 download.
+
 ## 2026-12-03 — The band, and bass put away
 
 **The band.** Every song that ships, the warm-up, and every scale and drill now has a band behind it: drums, bass, and a second guitar. A file you open is still just your part. Find the note is silent. The stage has a Band button under the neck, and on guitar a Rhythm / Lead switch next to it. You pick the part you are playing and the band plays the other one. Both are remembered.

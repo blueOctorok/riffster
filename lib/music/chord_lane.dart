@@ -1,5 +1,7 @@
+import '../models/instrument.dart';
 import '../models/tab_note.dart';
 import '../models/tab_song.dart';
+import '../models/technique.dart';
 import 'chord_book.dart';
 
 /// A family in the chord book. The screen shows one family at a time.
@@ -50,13 +52,61 @@ class ChordBlock {
   final String section;
 }
 
-/// A chord sitting in the lane. How long it rings is the gap before the
-/// next attack, so dragging the edge moves every chord after it.
-class LaneChord {
-  LaneChord(this.block, {this.durationMs = chordHoldMs});
+/// One thing on the lane: a chord, a single note, or a rest.
+///
+/// How long it lasts is the gap before the next attack, so dragging
+/// the edge moves everything after it.
+sealed class LanePiece {
+  LanePiece({this.durationMs = chordHoldMs});
+
+  int durationMs;
+}
+
+/// A chord sitting in the lane.
+class LaneChord extends LanePiece {
+  LaneChord(this.block, {super.durationMs});
 
   final ChordBlock block;
-  int durationMs;
+}
+
+/// A single note. [technique] is whatever the chips last set.
+class LaneNote extends LanePiece {
+  LaneNote({
+    required this.string,
+    required this.fret,
+    super.durationMs,
+    this.technique,
+  });
+
+  final int string;
+  final int fret;
+  Technique? technique;
+}
+
+/// A stretch of silence. It moves the next attack later and plays nothing.
+class LaneRest extends LanePiece {
+  LaneRest({super.durationMs});
+}
+
+/// How long a new note is, at the lane's tempo.
+enum LaneValue {
+  quarter(label: '1/4'),
+  eighth(label: '1/8'),
+  sixteenth(label: '1/16');
+
+  const LaneValue({required this.label});
+
+  final String label;
+
+  int msAt(int tempoBpm) {
+    final quarter = 60000 / tempoBpm;
+    final beats = switch (this) {
+      LaneValue.quarter => quarter,
+      LaneValue.eighth => quarter / 2,
+      LaneValue.sixteenth => quarter / 4,
+    };
+    return beats.round();
+  }
 }
 
 /// What a drag is carrying. A block is new. An index is a chip already
@@ -69,8 +119,11 @@ class LaneDrag {
   final int? from;
 }
 
-/// The shortest and longest a dropped chord is allowed to ring.
-const laneMinMs = 400;
+/// The shortest and longest a lane item is allowed to ring.
+///
+/// 100 ms is a sixteenth at a brisk tempo. The old floor of 400 ms
+/// would have rounded every sixteenth up to an eighth.
+const laneMinMs = 100;
 const laneMaxMs = 6000;
 
 /// True when one finger is already on the fret the next shape needs.
@@ -88,18 +141,52 @@ bool fingerStays(ChordGrip from, ChordGrip to) {
 /// first shape is visible before the playhead reaches it. The gap before
 /// the next attack is this chord's duration, so a longer ring pushes the
 /// chords after it later. The result is an ordinary note list.
-TabSong songFromLane(List<LaneChord> lane) {
+TabSong songFromLane(
+  List<LanePiece> lane, {
+  int tempoBpm = 60,
+  Instrument instrument = Instrument.guitar,
+}) {
   final notes = <TabNote>[];
   var time = chordLeadMs;
   for (final placed in lane) {
-    notes.addAll(notesForGrip(placed.block.grip, time, placed.durationMs));
+    notes.addAll(_notesAt(placed, time, instrument));
     time += placed.durationMs;
   }
+  final names = [
+    for (final placed in lane)
+      switch (placed) {
+        LaneChord(:final block) => block.label,
+        LaneNote(:final string, :final fret) => '$string:$fret',
+        LaneRest() => '',
+      },
+  ].where((name) => name.isNotEmpty);
   return TabSong(
-    title: lane.isEmpty
-        ? 'Changes'
-        : lane.map((placed) => placed.block.label).join(' · '),
-    tempoBpm: 60,
+    title: names.isEmpty ? 'Changes' : names.join(' · '),
+    tempoBpm: tempoBpm,
+    instrument: instrument,
     notes: notes,
   );
+}
+
+/// The notes [placed] sounds at [time]. A rest sounds nothing.
+List<TabNote> _notesAt(LanePiece placed, int time, Instrument instrument) {
+  return switch (placed) {
+    LaneChord(:final block, :final durationMs) => notesForGrip(
+      block.grip,
+      time,
+      durationMs,
+    ),
+    LaneNote(:final string, :final fret, :final durationMs, :final technique) =>
+      [
+        TabNote(
+          timeMs: time,
+          string: string,
+          fret: fret,
+          durationMs: durationMs,
+          midi: instrument.openStringMidi[string - 1] + fret,
+          technique: technique,
+        ),
+      ],
+    LaneRest() => const [],
+  };
 }

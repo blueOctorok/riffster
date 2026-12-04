@@ -21,12 +21,18 @@ class ChordLaneBar extends StatelessWidget {
     required this.onDrop,
     required this.onDuration,
     required this.onRemove,
+    required this.selected,
+    required this.onSelect,
   });
 
-  final List<LaneChord> lane;
+  final List<LanePiece> lane;
   final void Function(LaneDrag drag, int index) onDrop;
   final void Function(int index, int durationMs) onDuration;
   final ValueChanged<int> onRemove;
+
+  /// The note whose technique chips are open. Null when none is.
+  final int? selected;
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -42,14 +48,21 @@ class ChordLaneBar extends StatelessWidget {
                 if (index == lane.length) {
                   return _DropGap(index: index, onDrop: onDrop, hint: '+');
                 }
+                final placed = lane[index];
                 final previous = index == 0 ? null : lane[index - 1];
                 return _LaneChip(
                   index: index,
-                  placed: lane[index],
-                  stays:
-                      previous != null &&
-                      fingerStays(previous.block.grip, lane[index].block.grip),
+                  placed: placed,
+                  selected: index == selected,
+                  stays: switch ((previous, placed)) {
+                    (LaneChord a, LaneChord b) => fingerStays(
+                      a.block.grip,
+                      b.block.grip,
+                    ),
+                    _ => false,
+                  },
                   onDrop: onDrop,
+                  onSelect: () => onSelect(index),
                   onDuration: (ms) => onDuration(index, ms),
                   onRemove: () => onRemove(index),
                 );
@@ -96,16 +109,20 @@ class _LaneChip extends StatelessWidget {
   const _LaneChip({
     required this.index,
     required this.placed,
+    required this.selected,
     required this.stays,
     required this.onDrop,
+    required this.onSelect,
     required this.onDuration,
     required this.onRemove,
   });
 
   final int index;
-  final LaneChord placed;
+  final LanePiece placed;
+  final bool selected;
   final bool stays;
   final void Function(LaneDrag drag, int index) onDrop;
+  final VoidCallback onSelect;
   final ValueChanged<int> onDuration;
   final VoidCallback onRemove;
 
@@ -125,8 +142,8 @@ class _LaneChip extends StatelessWidget {
             color: _chip,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: candidate.isNotEmpty ? _gold : RiffColors.line,
-              width: candidate.isNotEmpty ? 2 : 1,
+              color: candidate.isNotEmpty || selected ? _gold : RiffColors.line,
+              width: candidate.isNotEmpty || selected ? 2 : 1,
             ),
           ),
           child: Row(
@@ -137,22 +154,25 @@ class _LaneChip extends StatelessWidget {
                   feedback: Material(
                     color: Colors.transparent,
                     child: Text(
-                      placed.block.label,
+                      _laneLabel(placed),
                       style: _chordName.copyWith(fontSize: 16),
                     ),
                   ),
                   childWhenDragging: Opacity(
                     opacity: 0.35,
                     child: Text(
-                      placed.block.label,
+                      _laneLabel(placed),
                       overflow: TextOverflow.ellipsis,
                       style: _chordName,
                     ),
                   ),
-                  child: Text(
-                    placed.block.label,
-                    overflow: TextOverflow.ellipsis,
-                    style: _chordName,
+                  child: GestureDetector(
+                    onTap: onSelect,
+                    child: Text(
+                      _laneLabel(placed),
+                      overflow: TextOverflow.ellipsis,
+                      style: _chordName,
+                    ),
                   ),
                 ),
               ),
@@ -196,4 +216,12 @@ class _LaneChip extends StatelessWidget {
       },
     );
   }
+}
+
+String _laneLabel(LanePiece placed) {
+  return switch (placed) {
+    LaneChord(:final block) => block.label,
+    LaneNote(:final string, :final fret) => '$string:$fret',
+    LaneRest() => 'Rest',
+  };
 }

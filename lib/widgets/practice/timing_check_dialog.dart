@@ -36,7 +36,7 @@ class _TimingCheckState extends State<_TimingCheck>
   late final Ticker _ticker;
 
   /// The shell's listener, handed back when this closes.
-  void Function(int? midi, double agoMs)? _screenListener;
+  void Function(int? midi, double agoMs, {bool picked})? _screenListener;
 
   var _step = _Step.ready;
   var _elapsedMs = 0.0;
@@ -102,7 +102,7 @@ class _TimingCheckState extends State<_TimingCheck>
     });
   }
 
-  void _onNote(int? midi, double agoMs) {
+  void _onNote(int? midi, double agoMs, {bool picked = true}) {
     if (_step != _Step.running) return;
     _notesMs.add(_elapsedMs + _sinceFrame.elapsedMicroseconds / 1000 - agoMs);
   }
@@ -160,8 +160,8 @@ class _TimingCheckState extends State<_TimingCheck>
                           color: pip < measured
                               ? RiffColors.gold
                               : RiffColors.line,
-                          boxShadow: pip == measured - 1 &&
-                                  _step == _Step.running
+                          boxShadow:
+                              pip == measured - 1 && _step == _Step.running
                               ? RiffShadows.goldGlow
                               : null,
                         ),

@@ -191,6 +191,9 @@ String _advice(PracticeRun run) {
     );
   }
   if (lines.isEmpty) lines.add('Nothing was heard on this run.');
+  for (final tally in run.techniqueLines) {
+    lines.add('${tally.label} ${tally.heard} of ${tally.asked}.');
+  }
   final missedBars = [for (final bar in run.missedBars()) bar + 1];
   if (missedBars.isNotEmpty) {
     lines.add(

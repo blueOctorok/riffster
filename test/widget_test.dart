@@ -398,7 +398,9 @@ void main() {
     expect(_canGo(tester, AppArea.build), isTrue);
     expect(_canGo(tester, AppArea.library), isTrue);
     expect(_canGo(tester, AppArea.practice), isTrue);
-    expect(_canGo(tester, AppArea.create), isFalse);
+    // Create opens in a debug build, which is how tests run. A release
+    // build compiles this check to false, so the download still says Soon.
+    expect(_canGo(tester, AppArea.create), isTrue);
 
     // Home has no stage, so Space has nothing to start.
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
@@ -548,21 +550,24 @@ void main() {
   ) async {
     await _open(tester, instrument: Instrument.bass, area: AppArea.practice);
 
-    expect(_stage(tester).run.song.title, 'E major');
-    expect(_stage(tester).run.song.notes.first.midi, 28);
+    expect(_stage(tester).run.song.title, 'G major');
+    // There is no key to pick. The line is the whole neck.
+    expect(find.byKey(const Key('root-A')), findsNothing);
+    expect(_stage(tester).run.song.notes.map((note) => note.string).toSet(), {
+      1,
+      2,
+      3,
+      4,
+    });
 
-    await tester.tap(find.byKey(const Key('root-A')));
-    await tester.pump();
     await tester.tap(find.byKey(const Key('line-minorPentatonic')));
     await tester.pump();
 
     final song = _stage(tester).run.song;
     expect(song.title, 'A minor pentatonic');
-    // The open A string.
-    expect(song.notes.first.midi, 33);
-    expect(song.notes.last.midi, 33);
+    expect(song.notes.first.midi, song.notes.last.midi);
     // The blue note of the blues scale is not in the pentatonic.
-    expect(song.notes.map((note) => note.midi), isNot(contains(39)));
+    expect(song.notes.map((note) => note.midi % 12), isNot(contains(3)));
 
     // The song on Songs is untouched.
     await _go(tester, AppArea.songs);
@@ -608,7 +613,20 @@ void main() {
 
     await tester.tap(find.byKey(const Key('practice-scales')));
     await tester.pump();
-    expect(_stage(tester).run.song.title, 'E major');
+    expect(_stage(tester).run.song.title, 'G major');
+  });
+
+  testWidgets('Practice techniques replace the scale', (tester) async {
+    await _open(tester, instrument: Instrument.guitar, area: AppArea.practice);
+
+    await tester.tap(find.byKey(const Key('practice-techniques')));
+    await tester.pump();
+    expect(_stage(tester).run.song.title, contains('hammer-ons'));
+
+    await tester.ensureVisible(find.byKey(const Key('technique-bend')));
+    await tester.tap(find.byKey(const Key('technique-bend')));
+    await tester.pump();
+    expect(_stage(tester).run.song.title, contains('bends'));
   });
 }
 

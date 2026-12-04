@@ -42,6 +42,7 @@ List<TabNote> melodyOnBass(
         timeMs: note.timeMs,
         durationMs: note.durationMs,
         midi: _foldedInto(range, note.midi + shift),
+        technique: note.technique,
       ),
   ], instrument: Instrument.bass);
 }

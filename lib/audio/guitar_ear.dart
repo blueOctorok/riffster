@@ -122,7 +122,7 @@ class GuitarEar {
   /// [agoMs] is how long before this call the note reached the app. A
   /// low note takes longer to name than a high one, and the score must
   /// not depend on that.
-  void Function(int? midi, double agoMs)? onPluck;
+  void Function(int? midi, double agoMs, {bool picked})? onPluck;
 
   /// Every chunk of raw sound, as 16-bit samples. Only the debug clip
   /// recorder listens.
@@ -607,7 +607,7 @@ class GuitarEar {
     _clock.arrived(samplesHeard: _detector.samplesHeard, atMicros: nowMicros);
     for (final pluck in plucks) {
       final agoMicros = nowMicros - _clock.microsAt(pluck.atSample);
-      onPluck?.call(pluck.midi, agoMicros / 1000);
+      onPluck?.call(pluck.midi, agoMicros / 1000, picked: pluck.picked);
     }
     onTone?.call(_detector.ringingHertz);
   }

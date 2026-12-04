@@ -1,0 +1,272 @@
+import '../models/band_chart.dart';
+import '../models/instrument.dart';
+import '../models/tab_note.dart';
+import '../models/tab_song.dart';
+import '../models/technique.dart';
+import 'band.dart';
+import 'place_on_neck.dart';
+import 'position_fingering.dart';
+import 'riff_text.dart';
+import 'song_level.dart';
+import 'technique_line.dart';
+
+/// What Create asks Claude for.
+enum CreateKind {
+  lick(label: 'Lick'),
+  riff(label: 'Riff'),
+  exercise(label: 'Exercise');
+
+  const CreateKind({required this.label});
+
+  final String label;
+}
+
+/// One request. [words] is the player's own line about the sound.
+class CreateAsk {
+  const CreateAsk({
+    required this.kind,
+    required this.keyName,
+    required this.tempoBpm,
+    required this.level,
+    required this.bars,
+    required this.feel,
+    required this.techniques,
+    required this.words,
+  });
+
+  final CreateKind kind;
+  final String keyName;
+  final int tempoBpm;
+  final SongLevel level;
+  final int bars;
+  final BandFeel feel;
+  final Set<TechniqueKind> techniques;
+  final String words;
+}
+
+/// The words sent to Claude. They forbid copying a song by name.
+String createPrompt(CreateAsk ask) {
+  final wanted = ask.techniques.isEmpty
+      ? 'no particular technique'
+      : ask.techniques.map((kind) => kind.title).join(', ');
+  final words = ask.words.trim().isEmpty
+      ? 'No extra description.'
+      : ask.words.trim();
+  return '''
+Write an original guitar ${ask.kind.name} in ${ask.keyName}.
+Tempo ${ask.tempoBpm}. ${ask.level.label} level. ${ask.bars} bars of 4 beats.
+Feel: ${ask.feel.name}. Feature: $wanted.
+The player said: $words
+
+Write original material. Never copy a named song's melody, lyrics, or signature part. If the player's words name a song, take only the spirit of it and write a new tune. Do not quote that song.
+
+Reply in exactly this shape and no other words:
+
+FEEL ${ask.feel.name}
+CHORDS E5 | A5
+RIFF
+E2:1 G2:1 | A2:2
+
+Note names are like E2 or Bb3. A length is beats: 1, .5, .25, or a fraction 2/3. `-` is a rest. `|` ends a bar, and every bar holds exactly 4 beats.
+A technique, when you use one, goes after the length with @: h p t ls ss b1 b2 b3 ~ tp > pm x
+You can join them, as in @b2~ or @h,pm
+${ask.level.name} may use only the techniques that level keeps. Easy is plain notes. Medium may use h, p, ls, ss, pm, and >. Hard may use any of the codes.
+''';
+}
+
+/// A reply that became a song, or a plain reason it did not.
+class CheckedRiff {
+  const CheckedRiff.song(this.song) : problem = null;
+  const CheckedRiff.problem(this.problem) : song = null;
+
+  final TabSong? song;
+  final String? problem;
+}
+
+/// Reads a reply and refuses it unless every bar, fret, and technique
+/// can be played. A bad reply is a problem, never half a song.
+CheckedRiff checkCreateReply(
+  String reply, {
+  required Instrument instrument,
+  required int tempoBpm,
+  required SongLevel level,
+}) {
+  final read = _parts(reply);
+  if (read == null) {
+    return const CheckedRiff.problem(
+      'The reply was not a feel, a chord chart, and a riff.',
+    );
+  }
+  final BandFeel feel;
+  try {
+    feel = _feel(read.feel);
+  } on FormatException {
+    return const CheckedRiff.problem('The feel was not one this app knows.');
+  }
+  final ({List<Pitch> pitches, List<SongBar> bars}) parsed;
+  try {
+    parsed = readRiffText(read.riff, tempoBpm: tempoBpm);
+  } on FormatException catch (error) {
+    return CheckedRiff.problem(error.message);
+  }
+  if (parsed.pitches.isEmpty) {
+    return const CheckedRiff.problem('The riff had no notes.');
+  }
+  final List<TabNote> placed;
+  try {
+    placed = assignPositionFingers(
+      placeOnNeck(parsed.pitches, instrument: instrument),
+      instrument: instrument,
+    );
+  } on ArgumentError catch (error) {
+    return CheckedRiff.problem('${error.message}');
+  }
+  final playable = _playable(placed, level);
+  if (playable != null) return CheckedRiff.problem(playable);
+  final song = TabSong(
+    title: 'Created',
+    tempoBpm: tempoBpm,
+    instrument: instrument,
+    bars: parsed.bars,
+    band: BandChart(feel: feel, chords: read.chords, bassPlaysTheLine: true),
+    notes: placed,
+  );
+  try {
+    bandFor(song, seat: BandSeat.rhythm);
+  } on FormatException catch (error) {
+    return CheckedRiff.problem(error.message);
+  }
+  return CheckedRiff.song(song);
+}
+
+/// Asks once, and once more if the reply cannot be played. The second
+/// refusal is a plain message. [send] is passed in so a test never
+/// touches the network.
+Future<CheckedRiff> askForRiff({
+  required Future<String> Function(String prompt) send,
+  required CreateAsk ask,
+  required Instrument instrument,
+}) async {
+  final prompt = createPrompt(ask);
+  final first = checkCreateReply(
+    await send(prompt),
+    instrument: instrument,
+    tempoBpm: ask.tempoBpm,
+    level: ask.level,
+  );
+  if (first.song != null) return first;
+  final second = checkCreateReply(
+    await send(
+      '$prompt\nThe last reply was refused: ${first.problem}\nReply again in the same shape.',
+    ),
+    instrument: instrument,
+    tempoBpm: ask.tempoBpm,
+    level: ask.level,
+  );
+  if (second.song != null) return second;
+  return const CheckedRiff.problem(
+    'That one could not be played. Try a different request.',
+  );
+}
+
+({String feel, String chords, String riff})? _parts(String reply) {
+  String? feel;
+  String? chords;
+  final riff = StringBuffer();
+  var inRiff = false;
+  for (final raw in reply.split('\n')) {
+    final line = raw.trim();
+    if (line.isEmpty) continue;
+    if (line.startsWith('FEEL ')) {
+      feel = line.substring(5).trim();
+      inRiff = false;
+    } else if (line.startsWith('CHORDS ')) {
+      chords = line.substring(7).trim();
+      inRiff = false;
+    } else if (line == 'RIFF') {
+      inRiff = true;
+    } else if (inRiff) {
+      riff.write('$line ');
+    }
+  }
+  if (feel == null || chords == null || riff.isEmpty) return null;
+  return (feel: feel, chords: chords, riff: riff.toString());
+}
+
+BandFeel _feel(String name) {
+  for (final feel in BandFeel.values) {
+    if (feel.name == name) return feel;
+  }
+  throw FormatException('Not a feel', name);
+}
+
+/// Null when every note can be played at [level].
+String? _playable(List<TabNote> notes, SongLevel level) {
+  TabNote? before;
+  for (final note in notes) {
+    if (note.fret < 0 || note.fret > topPlacedFret) {
+      return 'A note sits off the neck.';
+    }
+    final technique = note.technique;
+    if (technique == null) {
+      before = note;
+      continue;
+    }
+    if (level == SongLevel.easy) {
+      return 'Easy is plain notes, and this reply used a technique.';
+    }
+    if (level == SongLevel.medium && !_mediumAllows(technique)) {
+      return 'Medium does not use that technique.';
+    }
+    if (technique.needsAFret && note.fret == 0) {
+      return 'A bend or a vibrato landed on an open string.';
+    }
+    if (technique.staysOnTheString) {
+      if (before == null || before.string != note.string) {
+        return 'A hammer-on, pull-off, or slide changed string.';
+      }
+      final rise = note.fret - before.fret;
+      final attack = technique.attack;
+      if (attack == Attack.hammerOn && rise <= 0) {
+        return 'A hammer-on did not go up the string.';
+      }
+      if (attack == Attack.pullOff && rise >= 0) {
+        return 'A pull-off did not go down the string.';
+      }
+      if ((attack == Attack.legatoSlide || attack == Attack.shiftSlide) &&
+          rise == 0) {
+        return 'A slide did not change fret.';
+      }
+    }
+    before = note;
+  }
+  return null;
+}
+
+bool _mediumAllows(Technique technique) {
+  final attackOk = switch (technique.attack) {
+    Attack.picked ||
+    Attack.hammerOn ||
+    Attack.pullOff ||
+    Attack.legatoSlide ||
+    Attack.shiftSlide => true,
+    Attack.tap => false,
+  };
+  if (!attackOk || technique.bend != null) return false;
+  for (final mark in technique.marks) {
+    final kept = switch (mark) {
+      NoteMark.palmMute || NoteMark.accent => true,
+      NoteMark.vibrato ||
+      NoteMark.tremoloPicking ||
+      NoteMark.dead ||
+      NoteMark.letRing ||
+      NoteMark.staccato ||
+      NoteMark.ghost ||
+      NoteMark.naturalHarmonic ||
+      NoteMark.pinchHarmonic ||
+      NoteMark.trill => false,
+    };
+    if (!kept) return false;
+  }
+  return true;
+}

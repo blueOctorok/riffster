@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riffster/import/imported_score.dart';
 import 'package:riffster/models/fretting_finger.dart';
 import 'package:riffster/models/instrument.dart';
+import 'package:riffster/models/technique.dart';
 
 void main() {
   test('a Guitar Pro note list keeps fingers and leaves open strings hollow', () {
@@ -78,5 +79,42 @@ void main() {
     expect(score.tracks[1].tuning, isEmpty);
     expect(score.tracks[1].instrument, isNull);
     expect(score.tracks[2].instrument, Instrument.guitar);
+  });
+
+  test('a technique code on a Guitar Pro note is kept', () {
+    final score = ImportedScore.fromJson({
+      'title': 'Bends',
+      'tempoBpm': 90,
+      'tracks': [
+        {
+          'name': 'Lead',
+          'tuning': [64, 59, 55, 50, 45, 40],
+          'notes': [
+            {
+              'timeMs': 0,
+              'durationMs': 500,
+              'string': 1,
+              'fret': 7,
+              'midi': 71,
+              'technique': 'b2,~',
+            },
+            {
+              'timeMs': 500,
+              'durationMs': 500,
+              'string': 1,
+              'fret': 5,
+              'midi': 69,
+              'technique': 'not-a-mark',
+            },
+          ],
+        },
+      ],
+    });
+
+    final notes = score.tracks.single.notes;
+    expect(notes[0].technique!.bend!.reach, BendReach.full);
+    expect(notes[0].technique!.marks, contains(NoteMark.vibrato));
+    // A mark this app does not know is dropped. The note still plays.
+    expect(notes[1].technique, isNull);
   });
 }

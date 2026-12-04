@@ -1,4 +1,5 @@
 import 'fretting_finger.dart';
+import 'technique.dart';
 
 /// One sounded note from a tab.
 ///
@@ -12,6 +13,7 @@ class TabNote {
     required this.durationMs,
     required this.midi,
     this.finger,
+    this.technique,
   });
 
   /// When this note should be played, from the start of the song.
@@ -31,6 +33,10 @@ class TabNote {
   /// number is never turned into a finger by itself.
   final FrettingFinger? finger;
 
+  /// Null is a plain picked note. Songs written before techniques
+  /// leave this empty, and they play exactly as they did.
+  final Technique? technique;
+
   TabNote withFinger(FrettingFinger finger) {
     return TabNote(
       timeMs: timeMs,
@@ -39,6 +45,7 @@ class TabNote {
       durationMs: durationMs,
       midi: midi,
       finger: finger,
+      technique: technique,
     );
   }
 }

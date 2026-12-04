@@ -4,6 +4,7 @@ import '../models/tab_song.dart';
 import '../music/place_on_neck.dart';
 import '../music/position_fingering.dart';
 import '../music/riff_text.dart';
+import '../music/song_level.dart';
 import 'library_item.dart';
 
 /// The songs that come with the app, for bass and for guitar.
@@ -319,9 +320,15 @@ LibraryItem _song(
         chords: chords,
         bassPlaysTheLine: bassPlaysTheLine,
       ),
-      notes: assignPositionFingers(
-        placeOnNeck(read.pitches, instrument: Instrument.bass),
-        instrument: Instrument.bass,
+      notes: techniquesForFeel(
+        assignPositionFingers(
+          placeOnNeck(read.pitches, instrument: Instrument.bass),
+          instrument: Instrument.bass,
+        ),
+        feel,
+        // A melody is sung. A riff is the bass line, and it gets the
+        // moves that suit the feel instead of a bend.
+        melody: !bassPlaysTheLine,
       ),
     ),
   );
@@ -341,7 +348,15 @@ LibraryItem _onGuitar(LibraryItem bass) {
   final song = bass.song;
   final pitches = [
     for (final note in song.notes)
-      (timeMs: note.timeMs, durationMs: note.durationMs, midi: note.midi + 12),
+      (
+        timeMs: note.timeMs,
+        durationMs: note.durationMs,
+        midi: note.midi + 12,
+        // The guitar is placed on its own neck, then given its own
+        // marks. A hammer from the bass line may not sit on one
+        // guitar string.
+        technique: null,
+      ),
   ];
   return LibraryItem(
     source: bass.source,
@@ -352,9 +367,13 @@ LibraryItem _onGuitar(LibraryItem bass) {
       instrument: Instrument.guitar,
       bars: song.bars,
       band: song.band,
-      notes: assignPositionFingers(
-        placeOnNeck(pitches, instrument: Instrument.guitar),
-        instrument: Instrument.guitar,
+      notes: techniquesForFeel(
+        assignPositionFingers(
+          placeOnNeck(pitches, instrument: Instrument.guitar),
+          instrument: Instrument.guitar,
+        ),
+        song.band?.feel ?? BandFeel.rock,
+        melody: song.band?.bassPlaysTheLine == false,
       ),
     ),
   );

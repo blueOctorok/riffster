@@ -6,7 +6,7 @@ import 'pitch.dart';
 
 /// One note the player started.
 class Pluck {
-  const Pluck(this.midi, this.atSample);
+  const Pluck(this.midi, this.atSample, {this.picked = true});
 
   /// Null when a sound clearly began and no single pitch did. That is
   /// what a strummed chord looks like from here. If the pitch becomes
@@ -16,6 +16,10 @@ class Pluck {
   /// The sample the note began on, counted from the first sample the
   /// detector was given, at the input's own rate.
   final int atSample;
+
+  /// False when the pitch changed with no new pick attack. A hammer-on,
+  /// a pull-off, a slide, and a bend all arrive that way.
+  final bool picked;
 
   @override
   String toString() => 'Pluck($midi at $atSample)';
@@ -305,7 +309,8 @@ class PluckDetector {
     if (_newEvenIfSame || read.midi != _heldMidi) {
       final before = _changedFrom;
       final at = before == null ? _onsetAt : _changePoint(before, read.period);
-      found.add(Pluck(read.midi, at * _thin));
+      // A pitch that grew out of the note already ringing was not picked.
+      found.add(Pluck(read.midi, at * _thin, picked: before == null));
     }
     _heldSince = _listenFrom;
     _hold(read);
