@@ -1,6 +1,33 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riffster/models/tab_note.dart';
+import 'package:riffster/models/tab_song.dart';
 import 'package:riffster/models/technique.dart';
+import 'package:riffster/music/place_on_neck.dart';
 import 'package:riffster/music/riff_text.dart';
+
+/// What was read, as a song. The writer never looks at string or fret,
+/// so every note sits on string 1.
+TabSong _songOf(
+  ({List<Pitch> pitches, List<SongBar> bars}) read, {
+  required int tempoBpm,
+}) {
+  return TabSong(
+    title: 'Read',
+    tempoBpm: tempoBpm,
+    bars: read.bars,
+    notes: [
+      for (final pitch in read.pitches)
+        TabNote(
+          timeMs: pitch.timeMs,
+          string: 1,
+          fret: 0,
+          durationMs: pitch.durationMs,
+          midi: pitch.midi,
+          technique: pitch.technique,
+        ),
+    ],
+  );
+}
 
 void main() {
   test('a name and a length become a pitch at a time', () {
@@ -84,6 +111,49 @@ void main() {
     expect(
       () => readRiffText('E1:4@nope', tempoBpm: 100),
       throwsFormatException,
+    );
+  });
+
+  test('a song written as text reads back as the same line', () {
+    const text =
+        'E1:1 G1:.5 A1:.5@h Bb1:2 | -:1 E1:1 -:1.5 E1:.5 | '
+        'A1:2/3 A1:1/3 A1:1/3 A1:1/3 A1:1/3 A1:2@b2~ | D2:4';
+    final first = readRiffText(text, tempoBpm: 100);
+    final written = writeRiffText(_songOf(first, tempoBpm: 100));
+    final second = readRiffText(written, tempoBpm: 100);
+
+    expect(second.pitches, first.pitches);
+    expect(second.bars.map((bar) => (bar.startMs, bar.endMs)), [
+      for (final bar in first.bars) (bar.startMs, bar.endMs),
+    ]);
+    // A rest is still a rest, and a fraction is still a fraction.
+    expect(written, contains('-:3/2'));
+    expect(written, contains('A1:2/3'));
+  });
+
+  test('a chord is written as its top note, and bars can be picked', () {
+    final song = TabSong(
+      title: 'Stack',
+      tempoBpm: 120,
+      bars: const [
+        SongBar(startMs: 0, endMs: 2000),
+        SongBar(startMs: 2000, endMs: 4000),
+      ],
+      notes: const [
+        TabNote(timeMs: 0, string: 6, fret: 3, durationMs: 2000, midi: 43),
+        TabNote(timeMs: 0, string: 1, fret: 3, durationMs: 2000, midi: 67),
+        TabNote(timeMs: 2000, string: 5, fret: 0, durationMs: 1000, midi: 45),
+      ],
+    );
+
+    // The A stops halfway through its bar, so the rest is written.
+    expect(writeRiffText(song), 'G4:4 | A2:2 -:2');
+    expect(writeRiffText(song, fromBar: 1), 'A2:2 -:2');
+    expect(writeRiffText(song, toBar: 0), 'G4:4');
+    // No bar lines, nothing to write a bar from.
+    expect(
+      writeRiffText(TabSong(title: '', tempoBpm: 120, notes: song.notes)),
+      '',
     );
   });
 

@@ -1,19 +1,23 @@
 /// The groove the band plays: what the drums do, and how the bass and
 /// the rhythm guitar sit on top of them.
 enum BandFeel {
-  rock,
-  shuffle,
-  funk,
-  reggae,
-  soul,
-  swing,
-  disco,
-  gallop,
-  latin,
-  ballad,
-  punk,
-  hipHop,
-  waltz,
+  rock(label: 'Rock'),
+  shuffle(label: 'Shuffle'),
+  funk(label: 'Funk'),
+  reggae(label: 'Reggae'),
+  soul(label: 'Soul'),
+  swing(label: 'Swing'),
+  disco(label: 'Disco'),
+  gallop(label: 'Gallop'),
+  latin(label: 'Latin'),
+  ballad(label: 'Ballad'),
+  punk(label: 'Punk'),
+  hipHop(label: 'Hip-hop'),
+  waltz(label: 'Waltz');
+
+  const BandFeel({required this.label});
+
+  final String label;
 }
 
 /// What a band needs to back a song: the feel, and the chords.

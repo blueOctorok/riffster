@@ -7,6 +7,7 @@ import 'package:riffster/data/library_item.dart';
 import 'package:riffster/data/library_store.dart';
 import 'package:riffster/data/originals.dart';
 import 'package:riffster/data/song_file.dart';
+import 'package:riffster/models/band_chart.dart';
 import 'package:riffster/models/fretting_finger.dart';
 import 'package:riffster/models/instrument.dart';
 import 'package:riffster/models/tab_note.dart';
@@ -80,6 +81,43 @@ void main() {
           was.finger,
         ),
       );
+    }
+  });
+
+  test('a song keeps its band through a file', () {
+    final song = TabSong(
+      title: 'With a band',
+      tempoBpm: 100,
+      instrument: Instrument.bass,
+      bars: _song('x').bars,
+      notes: _song('x').notes,
+      band: const BandChart(
+        feel: BandFeel.funk,
+        chords: 'Am | G',
+        bassPlaysTheLine: true,
+      ),
+    );
+    final read = songFromJson(jsonDecode(jsonEncode(songToJson(song))))!;
+
+    expect(read.band!.feel, BandFeel.funk);
+    expect(read.band!.chords, 'Am | G');
+    expect(read.band!.bassPlaysTheLine, isTrue);
+  });
+
+  test('a file with no band, or a band that cannot be played, still opens', () {
+    final plain = songToJson(_song('Plain'));
+
+    // A file from before bands has no entry at all.
+    expect(plain.containsKey('band'), isFalse);
+    expect(songFromJson(plain)!.band, isNull);
+    for (final band in [
+      {'feel': 'polka', 'chords': 'Am | G'},
+      {'feel': 'rock', 'chords': 'Am | Hm'},
+      'not a band',
+    ]) {
+      final read = songFromJson({...plain, 'band': band})!;
+      expect(read.title, 'Plain');
+      expect(read.band, isNull);
     }
   });
 

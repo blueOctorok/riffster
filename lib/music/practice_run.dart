@@ -33,15 +33,16 @@ class LoopRange {
 /// The bar that is counted before playing begins. Nothing is judged
 /// inside it.
 class CountIn {
-  const CountIn(this.startMs, this.endMs);
-
-  static const beats = 4;
+  const CountIn(this.startMs, this.endMs, {this.beats = 4});
 
   final double startMs;
   final double endMs;
 
+  /// How many beats are counted: one bar of the song.
+  final int beats;
+
   /// How far through the count the clock is, in beats. 0 is the first
-  /// beat, and 4 or more means the count is over.
+  /// beat, and [beats] or more means the count is over.
   double beatAt(double positionMs) {
     return (positionMs - startMs) / (endMs - startMs) * beats;
   }
@@ -335,7 +336,11 @@ class PracticeRun extends ChangeNotifier {
       restMs.toDouble(),
       _positionMs - _timeline.countInMs,
     );
-    final countIn = CountIn(startMs, startMs + _timeline.countInMs);
+    final countIn = CountIn(
+      startMs,
+      startMs + _timeline.countInMs,
+      beats: _timeline.countInBeats,
+    );
     _countIn = countIn;
     _positionMs = startMs;
     _judgeFrom(countIn.endMs);

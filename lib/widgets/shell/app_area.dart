@@ -22,9 +22,7 @@ enum AppArea {
   /// When an area is built, its line here is the one thing to change.
   bool readyFor(Instrument instrument) {
     return switch (this) {
-      home || songs || library || practice => true,
-      // Build is the chord book so far, and that is guitar shapes.
-      build => instrument == Instrument.guitar,
+      home || songs || library || practice || build => true,
       // The download stays on Soon. A debug build is where Create
       // runs, because that is the only build that can read the key.
       create => kDebugMode,

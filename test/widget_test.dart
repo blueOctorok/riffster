@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:riffster/app.dart';
 import 'package:riffster/data/library_item.dart';
 import 'package:riffster/data/library_store.dart';
-import 'package:riffster/data/settings_store.dart';
 import 'package:riffster/models/band_chart.dart';
 import 'package:riffster/models/instrument.dart';
 import 'package:riffster/models/tab_note.dart';
@@ -14,56 +12,13 @@ import 'package:riffster/screens/instrument_chooser.dart';
 import 'package:riffster/theme/neck_theme.dart';
 import 'package:riffster/theme/riffster_theme.dart';
 import 'package:riffster/widgets/shell/app_area.dart';
-import 'package:riffster/widgets/stage/stage_view.dart';
 
 import 'support/app_fonts.dart';
-
-/// Opens the app in a window of [size], as a player who has already
-/// answered the first-launch question with [instrument], and goes to
-/// [area]. Most tests are about the stage, so that is Songs unless
-/// the test says otherwise.
-Future<SettingsStore> _open(
-  WidgetTester tester, {
-  Instrument? instrument = Instrument.guitar,
-  AppArea area = AppArea.songs,
-  Size size = const Size(1264, 681),
-  LibraryStore? library,
-}) async {
-  // The test font's letters are wide squares. In those, the wordmark
-  // alone is wider than the rail, so the app is drawn in its own type.
-  await tester.runAsync(loadAppFonts);
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-  final store = SettingsStore.inMemory(instrument: instrument);
-  await tester.pumpWidget(
-    RiffsterApp(store: store, library: library ?? LibraryStore.inMemory()),
-  );
-  // The app opens on Home, or on the chooser when no instrument is set.
-  if (instrument != null && area != AppArea.home) await _go(tester, area);
-  return store;
-}
-
-/// Presses [area] on the rail and waits for the move to finish.
-Future<void> _go(WidgetTester tester, AppArea area) async {
-  await tester.tap(find.byKey(Key('area-${area.name}')));
-  await tester.pumpAndSettle();
-}
-
-/// Whether the rail lets you press [area].
-bool _canGo(WidgetTester tester, AppArea area) {
-  final button = find.byKey(Key('area-${area.name}'));
-  return tester.widget<TextButton>(button).onPressed != null;
-}
-
-StageView _stage(WidgetTester tester) {
-  return tester.widget<StageView>(find.byKey(const Key('staff')));
-}
+import 'support/open_app.dart';
 
 void main() {
   testWidgets('the first launch asks which instrument', (tester) async {
-    await _open(tester, instrument: null);
+    await openApp(tester, instrument: null);
 
     expect(find.text('What are you playing?'), findsOneWidget);
     expect(find.byKey(const Key('choose-bass')), findsOneWidget);
@@ -98,24 +53,25 @@ void main() {
   testWidgets('a bass still gets its own warm-up and its own stage', (
     tester,
   ) async {
-    await _open(tester, instrument: Instrument.bass, area: AppArea.home);
+    await openApp(tester, instrument: Instrument.bass, area: AppArea.home);
 
     // Home, with the bass warm-up waiting on the stage.
     expect(find.text('What are we playing today?'), findsOneWidget);
     expect(find.text('Warm-up'), findsOneWidget);
     expect(find.text('100 bpm · Bass'), findsOneWidget);
     expect(find.byKey(const Key('staff')), findsNothing);
-    // The chord book is guitar shapes, so a bass cannot open Build.
-    expect(_canGo(tester, AppArea.build), isFalse);
+    // Build is open to a bass too: it has patterns where the chord
+    // book would be.
+    expect(canGoTo(tester, AppArea.build), isTrue);
 
     await tester.tap(find.byKey(const Key('home-stage')));
     await tester.pumpAndSettle();
-    expect(_stage(tester).run.song.instrument, Instrument.bass);
+    expect(stageOf(tester).run.song.instrument, Instrument.bass);
 
     // The keyboard works as soon as the stage is up.
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
-    expect(_stage(tester).run.playing, isTrue);
+    expect(stageOf(tester).run.playing, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
   });
@@ -123,7 +79,7 @@ void main() {
   testWidgets('Home and the song screen fit the window without scrolling', (
     tester,
   ) async {
-    await _open(tester, instrument: Instrument.bass, area: AppArea.home);
+    await openApp(tester, instrument: Instrument.bass, area: AppArea.home);
 
     double scrollRoom() {
       final area = find.byType(Scrollable).first;
@@ -131,7 +87,7 @@ void main() {
     }
 
     expect(scrollRoom(), 0);
-    await _go(tester, AppArea.songs);
+    await goTo(tester, AppArea.songs);
     expect(scrollRoom(), 0);
     // A test pretends to be a phone unless told otherwise, and a phone
     // gets taller buttons than a desktop. This one has to measure what
@@ -139,8 +95,8 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('play counts one bar in before the first note', (tester) async {
-    await _open(tester);
-    final run = _stage(tester).run;
+    await openApp(tester);
+    final run = stageOf(tester).run;
 
     expect(find.text('Riffster'), findsOneWidget);
     expect(find.text('Warm-up'), findsOneWidget);
@@ -170,8 +126,8 @@ void main() {
   testWidgets('the end of a run shows how it went, and Again restarts', (
     tester,
   ) async {
-    await _open(tester, instrument: Instrument.bass);
-    final run = _stage(tester).run;
+    await openApp(tester, instrument: Instrument.bass);
+    final run = stageOf(tester).run;
     final moments = run.timeline.moments;
 
     // Play the first bar on time and leave the rest unplayed.
@@ -201,8 +157,8 @@ void main() {
   });
 
   testWidgets('Trouble spots loops the missed bars at 70%', (tester) async {
-    await _open(tester, instrument: Instrument.bass);
-    final run = _stage(tester).run;
+    await openApp(tester, instrument: Instrument.bass);
+    final run = stageOf(tester).run;
     final moments = run.timeline.moments;
 
     run.play();
@@ -227,7 +183,7 @@ void main() {
   });
 
   testWidgets('Home shows the days and the minutes', (tester) async {
-    final store = await _open(
+    final store = await openApp(
       tester,
       instrument: Instrument.bass,
       area: AppArea.home,
@@ -235,14 +191,14 @@ void main() {
     expect(find.text('0 days in a row · 0 minutes'), findsOneWidget);
 
     store.addPractice(const Duration(minutes: 2));
-    await _go(tester, AppArea.songs);
-    await _go(tester, AppArea.home);
+    await goTo(tester, AppArea.songs);
+    await goTo(tester, AppArea.home);
     expect(find.text('1 day in a row · 2 minutes'), findsOneWidget);
   });
 
   testWidgets('the keys drive the run: space, speed, and loop', (tester) async {
-    await _open(tester);
-    final run = _stage(tester).run;
+    await openApp(tester);
+    final run = stageOf(tester).run;
 
     await tester.sendKeyEvent(LogicalKeyboardKey.minus);
     await tester.sendKeyEvent(LogicalKeyboardKey.minus);
@@ -274,8 +230,8 @@ void main() {
   });
 
   testWidgets('a loop can be narrowed to a range of bars', (tester) async {
-    await _open(tester, instrument: Instrument.bass);
-    final run = _stage(tester).run;
+    await openApp(tester, instrument: Instrument.bass);
+    final run = stageOf(tester).run;
 
     await tester.tap(find.byKey(const Key('loop')));
     await tester.pump();
@@ -295,7 +251,7 @@ void main() {
   });
 
   testWidgets('the slider jumps to a later part of the song', (tester) async {
-    await _open(tester);
+    await openApp(tester);
 
     expect(find.text('0:00 / 0:04'), findsOneWidget);
 
@@ -304,13 +260,13 @@ void main() {
 
     expect(find.text('0:00 / 0:04'), findsNothing);
     expect(find.textContaining('/ 0:04'), findsOneWidget);
-    expect(_stage(tester).run.positionMs, greaterThan(1000));
+    expect(stageOf(tester).run.positionMs, greaterThan(1000));
   });
 
   testWidgets('the band can be switched off, and a guitar picks its part', (
     tester,
   ) async {
-    final store = await _open(tester);
+    final store = await openApp(tester);
 
     // Nothing is plugged in under test, and the stage says so.
     expect(find.text('Plug in to hear it'), findsOneWidget);
@@ -329,7 +285,7 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('a bass has the band and no part to pick', (tester) async {
-    await _open(tester, instrument: Instrument.bass);
+    await openApp(tester, instrument: Instrument.bass);
 
     expect(find.byKey(const Key('band')), findsOneWidget);
     expect(find.byKey(const Key('seat-lead')), findsNothing);
@@ -338,7 +294,7 @@ void main() {
   testWidgets('chords lays every grip out and drops one on the staff', (
     tester,
   ) async {
-    await _open(tester, area: AppArea.build);
+    await openApp(tester, area: AppArea.build);
 
     expect(find.text('Changes'), findsOneWidget);
     expect(find.text('Next'), findsNothing);
@@ -370,8 +326,8 @@ void main() {
     expect(find.text('G'), findsWidgets);
     expect(find.text('Drop a chord here'), findsNothing);
     // The dropped chord is now the song on the stage, named after itself.
-    expect(_stage(tester).run.song.title, 'G');
-    expect(_stage(tester).run.timeline.moments, hasLength(1));
+    expect(stageOf(tester).run.song.title, 'G');
+    expect(stageOf(tester).run.timeline.moments, hasLength(1));
 
     await tester.ensureVisible(find.byKey(const Key('group-barre')));
     await tester.tap(find.byKey(const Key('group-barre')));
@@ -388,34 +344,34 @@ void main() {
     expect(find.byKey(const Key('chord-block-open-G')), findsNothing);
 
     // Back to the song, which kept its place.
-    await _go(tester, AppArea.songs);
+    await goTo(tester, AppArea.songs);
     expect(find.text('Warm-up'), findsOneWidget);
   });
 
   testWidgets('the rail lights where you are and dims what is not built', (
     tester,
   ) async {
-    await _open(tester, area: AppArea.home);
+    await openApp(tester, area: AppArea.home);
 
-    expect(_canGo(tester, AppArea.songs), isTrue);
-    expect(_canGo(tester, AppArea.build), isTrue);
-    expect(_canGo(tester, AppArea.library), isTrue);
-    expect(_canGo(tester, AppArea.practice), isTrue);
+    expect(canGoTo(tester, AppArea.songs), isTrue);
+    expect(canGoTo(tester, AppArea.build), isTrue);
+    expect(canGoTo(tester, AppArea.library), isTrue);
+    expect(canGoTo(tester, AppArea.practice), isTrue);
     // Create opens in a debug build, which is how tests run. A release
     // build compiles this check to false, so the download still says Soon.
-    expect(_canGo(tester, AppArea.create), isTrue);
+    expect(canGoTo(tester, AppArea.create), isTrue);
 
     // Home has no stage, so Space has nothing to start.
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await _go(tester, AppArea.songs);
-    expect(_stage(tester).run.playing, isFalse);
+    await goTo(tester, AppArea.songs);
+    expect(stageOf(tester).run.playing, isFalse);
 
     // A song that is playing is paused when you walk away from it.
-    final run = _stage(tester).run;
+    final run = stageOf(tester).run;
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
     expect(run.playing, isTrue);
-    await _go(tester, AppArea.home);
+    await goTo(tester, AppArea.home);
     expect(run.playing, isFalse);
     expect(find.byKey(const Key('staff')), findsNothing);
   });
@@ -423,7 +379,7 @@ void main() {
   testWidgets('the input chip opens the panel, and a click away closes it', (
     tester,
   ) async {
-    await _open(tester);
+    await openApp(tester);
     expect(find.byKey(const Key('tuner-words')), findsNothing);
 
     await tester.tap(find.byKey(const Key('input-chip')));
@@ -436,19 +392,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('tuner-words')), findsNothing);
     // The click only closed the panel. It did not reach what was under it.
-    expect(_stage(tester).run.playing, isFalse);
+    expect(stageOf(tester).run.playing, isFalse);
   });
 
   testWidgets('maple turns the staff into a light neck and is remembered', (
     tester,
   ) async {
-    final store = await _open(tester);
-    expect(_stage(tester).neck, ebonyNeck);
+    final store = await openApp(tester);
+    expect(stageOf(tester).neck, ebonyNeck);
 
     await tester.tap(find.text('Maple'));
     await tester.pump();
 
-    expect(_stage(tester).neck, mapleNeck);
+    expect(stageOf(tester).neck, mapleNeck);
     expect(store.neck, mapleNeck);
     expect(find.text('Warm-up'), findsOneWidget);
   });
@@ -456,7 +412,7 @@ void main() {
   testWidgets('the Library lists what came with the app, and a card opens it', (
     tester,
   ) async {
-    await _open(tester, instrument: Instrument.bass, area: AppArea.library);
+    await openApp(tester, instrument: Instrument.bass, area: AppArea.library);
 
     expect(find.text('RIFFSTER ORIGINALS'), findsOneWidget);
     expect(find.text('YOUR SONGS'), findsNothing);
@@ -465,15 +421,15 @@ void main() {
     await tester.tap(find.byKey(const Key('library-low-road-bass')));
     await tester.pumpAndSettle();
 
-    expect(_stage(tester).run.song.title, 'Low Road');
-    expect(_stage(tester).run.song.bars, hasLength(4));
+    expect(stageOf(tester).run.song.title, 'Low Road');
+    expect(stageOf(tester).run.song.bars, hasLength(4));
   });
 
   testWidgets('a song played through shows its best score at that speed', (
     tester,
   ) async {
     final library = LibraryStore.inMemory();
-    await _open(
+    await openApp(
       tester,
       instrument: Instrument.bass,
       area: AppArea.library,
@@ -481,7 +437,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('library-low-road-bass')));
     await tester.pumpAndSettle();
-    final run = _stage(tester).run;
+    final run = stageOf(tester).run;
 
     // Slowed for a while and then let go: the run was a slowed run.
     run.speed = 0.7;
@@ -491,7 +447,7 @@ void main() {
     expect(library.bestScores('low-road-bass'), [
       (speedPercent: 70, onTimePercent: 100),
     ]);
-    await _go(tester, AppArea.library);
+    await goTo(tester, AppArea.library);
     expect(find.text('AT 70%'), findsOneWidget);
     expect(find.text('100%'), findsOneWidget);
     // Every other card still waits for its first run.
@@ -500,7 +456,7 @@ void main() {
 
   testWidgets('a run started partway through keeps no score', (tester) async {
     final library = LibraryStore.inMemory();
-    await _open(
+    await openApp(
       tester,
       instrument: Instrument.bass,
       area: AppArea.library,
@@ -508,7 +464,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('library-low-road-bass')));
     await tester.pumpAndSettle();
-    final run = _stage(tester).run;
+    final run = stageOf(tester).run;
 
     run.seek(run.song.bars[2].startMs.toDouble());
     _playThrough(run);
@@ -530,7 +486,7 @@ void main() {
         ],
       ).withCommonTimeBars(),
     );
-    await _open(tester, area: AppArea.library, library: library);
+    await openApp(tester, area: AppArea.library, library: library);
 
     expect(find.text('YOUR SONGS'), findsOneWidget);
     expect(find.text('RIFFSTER ORIGINALS'), findsOneWidget);
@@ -551,12 +507,12 @@ void main() {
   testWidgets('Practice plays a scale, and a new choice replaces it', (
     tester,
   ) async {
-    await _open(tester, instrument: Instrument.bass, area: AppArea.practice);
+    await openApp(tester, instrument: Instrument.bass, area: AppArea.practice);
 
-    expect(_stage(tester).run.song.title, 'G major');
+    expect(stageOf(tester).run.song.title, 'G major');
     // There is no key to pick. The line is the whole neck.
     expect(find.byKey(const Key('root-A')), findsNothing);
-    expect(_stage(tester).run.song.notes.map((note) => note.string).toSet(), {
+    expect(stageOf(tester).run.song.notes.map((note) => note.string).toSet(), {
       1,
       2,
       3,
@@ -566,41 +522,41 @@ void main() {
     await tester.tap(find.byKey(const Key('line-minorPentatonic')));
     await tester.pump();
 
-    final song = _stage(tester).run.song;
+    final song = stageOf(tester).run.song;
     expect(song.title, 'A minor pentatonic');
     expect(song.notes.first.midi, song.notes.last.midi);
     // The blue note of the blues scale is not in the pentatonic.
     expect(song.notes.map((note) => note.midi % 12), isNot(contains(3)));
 
     // The song on Songs is untouched.
-    await _go(tester, AppArea.songs);
-    expect(_stage(tester).run.song.title, 'Warm-up');
+    await goTo(tester, AppArea.songs);
+    expect(stageOf(tester).run.song.title, 'Warm-up');
   });
 
   testWidgets('Practice drills replace the scale', (tester) async {
-    await _open(tester, instrument: Instrument.bass, area: AppArea.practice);
+    await openApp(tester, instrument: Instrument.bass, area: AppArea.practice);
 
     await tester.tap(find.byKey(const Key('practice-drills')));
     await tester.pump();
 
-    expect(_stage(tester).run.song.title, 'E finger warm-up');
+    expect(stageOf(tester).run.song.title, 'E finger warm-up');
 
     await tester.ensureVisible(find.byKey(const Key('drill-octaveJumps')));
     await tester.tap(find.byKey(const Key('drill-octaveJumps')));
     await tester.pump();
 
-    final song = _stage(tester).run.song;
+    final song = stageOf(tester).run.song;
     expect(song.title, 'E octave jumps');
     expect((song.notes[1].midi - song.notes[0].midi).abs(), 12);
 
-    await _go(tester, AppArea.songs);
-    expect(_stage(tester).run.song.title, 'Warm-up');
+    await goTo(tester, AppArea.songs);
+    expect(stageOf(tester).run.song.title, 'Warm-up');
   });
 
   testWidgets('Find the note names a pitch, then an exact octave', (
     tester,
   ) async {
-    await _open(tester, instrument: Instrument.bass, area: AppArea.practice);
+    await openApp(tester, instrument: Instrument.bass, area: AppArea.practice);
 
     await tester.tap(find.byKey(const Key('practice-find')));
     await tester.pump();
@@ -616,20 +572,24 @@ void main() {
 
     await tester.tap(find.byKey(const Key('practice-scales')));
     await tester.pump();
-    expect(_stage(tester).run.song.title, 'G major');
+    expect(stageOf(tester).run.song.title, 'G major');
   });
 
   testWidgets('Practice techniques replace the scale', (tester) async {
-    await _open(tester, instrument: Instrument.guitar, area: AppArea.practice);
+    await openApp(
+      tester,
+      instrument: Instrument.guitar,
+      area: AppArea.practice,
+    );
 
     await tester.tap(find.byKey(const Key('practice-techniques')));
     await tester.pump();
-    expect(_stage(tester).run.song.title, contains('hammer-ons'));
+    expect(stageOf(tester).run.song.title, contains('hammer-ons'));
 
     await tester.ensureVisible(find.byKey(const Key('technique-bend')));
     await tester.tap(find.byKey(const Key('technique-bend')));
     await tester.pump();
-    expect(_stage(tester).run.song.title, contains('bends'));
+    expect(stageOf(tester).run.song.title, contains('bends'));
   });
 }
 

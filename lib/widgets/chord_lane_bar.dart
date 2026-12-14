@@ -23,8 +23,11 @@ class ChordLaneBar extends StatelessWidget {
     required this.onRemove,
     required this.selected,
     required this.onSelect,
+    this.emptyHint = 'Drop a chord here',
   });
 
+  /// What an empty lane says. A bass has no chords to drop.
+  final String emptyHint;
   final List<LanePiece> lane;
   final void Function(LaneDrag drag, int index) onDrop;
   final void Function(int index, int durationMs) onDuration;
@@ -40,7 +43,7 @@ class ChordLaneBar extends StatelessWidget {
       key: const Key('chord-lane'),
       height: 48,
       child: lane.isEmpty
-          ? _DropGap(index: 0, onDrop: onDrop, hint: 'Drop a chord here')
+          ? _DropGap(index: 0, onDrop: onDrop, hint: emptyHint)
           : ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: lane.length + 1,
@@ -188,32 +191,62 @@ class _LaneChip extends StatelessWidget {
                 onTap: onRemove,
                 child: const Icon(Icons.close, size: 14, color: _ink),
               ),
-              Tooltip(
-                message: 'Drag to change how long it rings',
-                child: GestureDetector(
-                  onHorizontalDragUpdate: (details) {
-                    final next =
-                        placed.durationMs + (details.delta.dx * 25).round();
-                    onDuration(next.clamp(laneMinMs, laneMaxMs));
-                  },
-                  child: const SizedBox(
-                    width: 14,
-                    height: 36,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: _gold,
-                        borderRadius: BorderRadius.horizontal(
-                          right: Radius.circular(7),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              _EdgeHandle(
+                durationMs: placed.durationMs,
+                onDuration: onDuration,
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// The gold edge of a chip. Dragging it changes how long the piece
+/// lasts.
+///
+/// The lane snaps every length to a sixteenth. A drag arrives a pixel
+/// or two at a time, and each of those alone rounds back to the length
+/// the piece already has, so the edge would never move. This keeps the
+/// length the drag has really reached, and the lane snaps that.
+class _EdgeHandle extends StatefulWidget {
+  const _EdgeHandle({required this.durationMs, required this.onDuration});
+
+  final int durationMs;
+  final ValueChanged<int> onDuration;
+
+  @override
+  State<_EdgeHandle> createState() => _EdgeHandleState();
+}
+
+class _EdgeHandleState extends State<_EdgeHandle> {
+  /// Where the drag has got to, in milliseconds, before any snapping.
+  var _draggedMs = 0.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Drag to change how long it rings',
+      child: GestureDetector(
+        onHorizontalDragStart: (_) => _draggedMs = widget.durationMs.toDouble(),
+        onHorizontalDragUpdate: (details) {
+          _draggedMs = (_draggedMs + details.delta.dx * 25)
+              .clamp(laneMinMs, laneMaxMs)
+              .toDouble();
+          widget.onDuration(_draggedMs.round());
+        },
+        child: const SizedBox(
+          width: 14,
+          height: 36,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _gold,
+              borderRadius: BorderRadius.horizontal(right: Radius.circular(7)),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

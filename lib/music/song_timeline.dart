@@ -54,8 +54,15 @@ class SongTimeline {
 
   double get beatMs => 60000 / song.tempoBpm;
 
-  /// One bar of four beats: the count before the first note.
-  int get countInMs => (beatMs * 4).round();
+  /// Beats in the count before the first note. A song in three is
+  /// counted in three. Everything else gets four, which is also right
+  /// for a file whose bars are counted in eighths.
+  int get countInBeats {
+    return song.bars.isNotEmpty && song.bars.first.beats == 3 ? 3 : 4;
+  }
+
+  /// One bar: the count before the first note.
+  int get countInMs => (beatMs * countInBeats).round();
 
   /// Where the clock waits before Play. One bar ahead of the first note,
   /// so that note is off to the right and not already on the playhead.

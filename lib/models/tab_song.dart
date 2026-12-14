@@ -36,8 +36,9 @@ class TabSong {
   /// such as a chord lane whose chords ring for any length you drag.
   final List<SongBar> bars;
 
-  /// What the band plays behind this song. Only music that ships with
-  /// the app has one. A part opened from a file is played alone.
+  /// What the band plays behind this song. Music that ships with the
+  /// app has one, and so does a song made in Create or given one in
+  /// Build. A part opened from a file is played alone.
   final BandChart? band;
 
   /// End of the last note, in milliseconds.

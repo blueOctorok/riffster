@@ -1046,13 +1046,14 @@ class StagePainter extends CustomPainter {
     );
   }
 
-  /// The count before the first note: 4, 3, 2, 1, each on its beat.
+  /// The count before the first note: 4, 3, 2, 1, each on its beat. A
+  /// song in three starts from 3.
   void _paintCountIn(Canvas canvas, Size size) {
     final countIn = run.countIn;
     if (countIn == null) return;
     final beat = countIn.beatAt(_position);
-    if (beat < 0 || beat >= CountIn.beats) return;
-    final number = CountIn.beats - beat.floor();
+    if (beat < 0 || beat >= countIn.beats) return;
+    final number = countIn.beats - beat.floor();
     // 0 at the start of this beat, 1 at its end.
     final phase = beat - beat.floor();
 
@@ -1101,11 +1102,11 @@ class StagePainter extends CustomPainter {
     numeral.paint(canvas, Offset(-numeral.width / 2, -numeral.height / 2));
     canvas.restore();
 
-    // Four pips under the number. The beats already counted are lit.
+    // A pip for each beat under the number. The ones counted are lit.
     const gap = 18.0;
-    for (var pip = 0; pip < CountIn.beats; pip++) {
+    for (var pip = 0; pip < countIn.beats; pip++) {
       final at = Offset(
-        center.dx + (pip - (CountIn.beats - 1) / 2) * gap,
+        center.dx + (pip - (countIn.beats - 1) / 2) * gap,
         metrics.bottomStringY + 20,
       );
       final lit = pip <= beat.floor();

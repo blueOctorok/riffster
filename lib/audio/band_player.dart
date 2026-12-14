@@ -288,7 +288,7 @@ class BandPlayer {
     final countIn = run.countIn;
     final beatMs = countIn == null
         ? 0.0
-        : (countIn.endMs - countIn.startMs) / CountIn.beats;
+        : (countIn.endMs - countIn.startMs) / countIn.beats;
     _tell(
       'bandStart',
       Float64List.fromList([
@@ -299,7 +299,7 @@ class BandPlayer {
         _speed,
         ..._loopNumbers,
         if (countIn != null)
-          for (var beat = 0; beat < CountIn.beats; beat++) ...[
+          for (var beat = 0; beat < countIn.beats; beat++) ...[
             countIn.startMs + beat * beatMs,
             (beat == 0 ? _accentSample : _clickSample).toDouble(),
             1,

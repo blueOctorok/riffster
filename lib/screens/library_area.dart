@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../data/library_item.dart';
 import '../data/library_store.dart';
 import '../models/instrument.dart';
+import '../models/tab_song.dart';
+import '../music/chord_lane.dart';
 import '../music/song_level.dart';
 import '../theme/riffster_theme.dart';
 import '../widgets/lift_card.dart';
@@ -16,6 +18,7 @@ class LibraryArea extends StatelessWidget {
     required this.instrument,
     required this.onOpen,
     required this.onRemove,
+    required this.onEdit,
   });
 
   final LibraryStore library;
@@ -24,6 +27,9 @@ class LibraryArea extends StatelessWidget {
   /// Puts a song on the stage.
   final ValueChanged<LibraryItem> onOpen;
   final ValueChanged<LibraryItem> onRemove;
+
+  /// Opens a song in Build, as the lane pieces it is made of.
+  final void Function(TabSong song, List<LanePiece> lane) onEdit;
 
   static const _columns = 3;
   static const _gap = 16.0;
@@ -92,6 +98,10 @@ class LibraryArea extends StatelessWidget {
                     onRemove: item.source == SongSource.yours
                         ? () => onRemove(item)
                         : null,
+                    onEdit: switch (_laneOf(item)) {
+                      final lane? => () => onEdit(item.song, lane),
+                      null => null,
+                    },
                   ),
                 ),
             ],
@@ -99,6 +109,14 @@ class LibraryArea extends StatelessWidget {
         },
       ),
     ];
+  }
+
+  /// [item] as lane pieces, when it is the player's own and Build can
+  /// hold it. A song with a chord that is not in the chord book cannot
+  /// be put back on the lane.
+  List<LanePiece>? _laneOf(LibraryItem item) {
+    if (item.source != SongSource.yours) return null;
+    return laneFromSong(item.song);
   }
 }
 
@@ -109,6 +127,7 @@ class _SongCard extends StatelessWidget {
     required this.levels,
     required this.onOpen,
     required this.onRemove,
+    required this.onEdit,
   });
 
   final LibraryItem item;
@@ -118,6 +137,9 @@ class _SongCard extends StatelessWidget {
 
   /// Null for a song that came with the app, which cannot be removed.
   final VoidCallback? onRemove;
+
+  /// Null for a song Build cannot hold.
+  final VoidCallback? onEdit;
 
   /// More speeds than this would not fit on one line of the card.
   static const _scoresShown = 3;
@@ -144,6 +166,17 @@ class _SongCard extends StatelessWidget {
                   style: RiffText.title.copyWith(fontSize: 26),
                 ),
               ),
+              if (onEdit != null)
+                IconButton(
+                  key: Key('edit-${item.id}'),
+                  onPressed: onEdit,
+                  tooltip: 'Edit in Build',
+                  icon: const Icon(Icons.edit_rounded, size: 16),
+                  color: RiffColors.quiet,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.all(4),
+                ),
               if (onRemove != null)
                 IconButton(
                   key: Key('remove-${item.id}'),

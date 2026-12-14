@@ -54,8 +54,10 @@ class HomeArea extends StatelessWidget {
         'Scales, drills, and finding a named note, scored as you play.',
       AppArea.build =>
         instrument == Instrument.guitar
-            ? 'Drop chords into a lane and play through them.'
-            : 'Lay out a line of your own on the neck.',
+            ? 'Drop chords and notes into a lane, add a band, and keep '
+                  'the song.'
+            : 'Tap out a bass line or drop in a pattern, add a band, and '
+                  'keep the song.',
       AppArea.create => 'Describe a riff and get an original one to learn.',
       AppArea.home || AppArea.library => '',
     };

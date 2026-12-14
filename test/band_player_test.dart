@@ -153,7 +153,7 @@ void main() {
       expect(start[3], 1);
       // Four clicks a beat apart, the first one the high one.
       final clicks = [for (var at = 6; at < start.length; at += 5) start[at]];
-      final beatMs = (countIn.endMs - countIn.startMs) / CountIn.beats;
+      final beatMs = (countIn.endMs - countIn.startMs) / countIn.beats;
       expect(clicks, [
         for (var beat = 0; beat < 4; beat++) countIn.startMs + beat * beatMs,
       ]);

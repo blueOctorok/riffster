@@ -148,7 +148,7 @@ class _CreateFormState extends State<CreateForm> {
             for (final feel in BandFeel.values)
               PracticeChip(
                 key: Key('create-feel-${feel.name}'),
-                label: _feelLabel(feel),
+                label: feel.label,
                 selected: feel == _feel,
                 onTap: () => setState(() => _feel = feel),
               ),
@@ -206,22 +206,4 @@ class _CreateFormState extends State<CreateForm> {
       ),
     );
   }
-}
-
-String _feelLabel(BandFeel feel) {
-  return switch (feel) {
-    BandFeel.rock => 'Rock',
-    BandFeel.shuffle => 'Shuffle',
-    BandFeel.funk => 'Funk',
-    BandFeel.reggae => 'Reggae',
-    BandFeel.soul => 'Soul',
-    BandFeel.swing => 'Swing',
-    BandFeel.disco => 'Disco',
-    BandFeel.gallop => 'Gallop',
-    BandFeel.latin => 'Latin',
-    BandFeel.ballad => 'Ballad',
-    BandFeel.punk => 'Punk',
-    BandFeel.hipHop => 'Hip-hop',
-    BandFeel.waltz => 'Waltz',
-  };
 }

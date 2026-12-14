@@ -21,30 +21,24 @@ import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
 import '../models/tab_song.dart';
 import '../music/band.dart';
-import '../music/chord_catalog.dart';
 import '../music/chord_lane.dart';
 import '../music/drill_line.dart';
 import '../music/find_note.dart';
-import '../music/lane_marks.dart';
+import '../music/lane_draft.dart';
 import '../music/scale_line.dart';
 import '../music/song_level.dart';
 import '../music/technique_line.dart';
 import '../music/practice_run.dart';
-import '../models/technique.dart';
 import '../theme/neck_theme.dart';
 import '../theme/riffster_theme.dart';
-import '../widgets/build/note_neck.dart';
-import '../widgets/chord_lane_bar.dart';
+import '../widgets/build/build_panel.dart';
 import '../widgets/create/create_form.dart';
 import '../widgets/segment_switch.dart';
-import '../widgets/chord_palette.dart';
-import '../widgets/chord_picker.dart';
 import '../widgets/finger_colors.dart';
 import '../widgets/practice/band_controls.dart';
 import '../widgets/practice/drill_choices.dart';
 import '../widgets/practice/find_note_view.dart';
 import '../widgets/practice/line_choices.dart';
-import '../widgets/practice/practice_chip.dart';
 import '../widgets/practice/technique_choices.dart';
 import '../widgets/practice/feedback_strip.dart';
 import '../widgets/practice/run_summary_card.dart';
@@ -106,7 +100,14 @@ class _AppShellState extends State<AppShell>
   /// medium are worked out from this, so a level change can come back.
   late TabSong _hardSong;
   var _songLevel = SongLevel.hard;
-  final _laneRun = PracticeRun(songFromLane(const []));
+
+  /// The song being put together in Build, and the run that plays it.
+  late final LaneDraft _draft;
+  late final PracticeRun _laneRun;
+
+  /// The built song as it was last kept, so Save can say "Saved" until
+  /// the lane changes again.
+  TabSong? _savedLane;
   late final PracticeRun _practiceRun;
 
   /// The root and the shape of the line on the Practice stage. E major
@@ -142,18 +143,6 @@ class _AppShellState extends State<AppShell>
 
   var _area = AppArea.home;
   var _inputOpen = false;
-
-  /// Which page of the chord book is open. Remembered while the window
-  /// is open, so leaving and coming back does not dump you on Open.
-  var _group = ChordGroup.open;
-  var _section = '';
-  final _lane = <LanePiece>[];
-
-  /// Notes, instead of the chord book, and how long a new one is.
-  var _laneNotes = false;
-  var _laneTempo = 60;
-  var _laneValue = LaneValue.quarter;
-  int? _laneSelected;
   var _opening = false;
 
   /// The bars the song's loop covers, counted from zero. A null end
@@ -220,6 +209,8 @@ class _AppShellState extends State<AppShell>
     final instrument = _store.instrument ?? offeredInstruments.first;
     _hardSong = warmUpFor(instrument);
     _songRun = PracticeRun(_hardSong);
+    _draft = LaneDraft(instrument: instrument)..addListener(_onLane);
+    _laneRun = PracticeRun(_draft.song);
     _practiceRun = PracticeRun(_practiceSong(instrument));
     _find = FindNote(instrument: instrument);
     _ticker = createTicker(_onTick);
@@ -265,6 +256,7 @@ class _AppShellState extends State<AppShell>
     _ticker.dispose();
     _songRun.dispose();
     _laneRun.dispose();
+    _draft.dispose();
     _practiceRun.dispose();
     _find.dispose();
     _level.dispose();
@@ -397,8 +389,9 @@ class _AppShellState extends State<AppShell>
   void _clickOnCountBeat() {
     // Null whenever nothing is being counted, so a count that starts
     // over clicks its first beat again.
-    final beat = _run.countIn?.beatAt(_run.positionMs).floor();
-    final counted = beat != null && beat >= 0 && beat < CountIn.beats;
+    final countIn = _run.countIn;
+    final beat = countIn?.beatAt(_run.positionMs).floor();
+    final counted = beat != null && beat >= 0 && beat < countIn!.beats;
     if (counted && beat != _countBeat) _ear.click(accent: beat == 0);
     _countBeat = beat;
   }
@@ -564,9 +557,9 @@ class _AppShellState extends State<AppShell>
     _loadSong(warmUpFor(instrument));
     _loadPractice();
     _find.setInstrument(instrument);
-    // The chord book is guitar shapes, so a switch to bass while it is
-    // open has nowhere to stay.
-    if (!_area.readyFor(instrument)) _go(AppArea.songs);
+    // A lane is strings and frets, so it cannot follow the player to
+    // the other instrument.
+    _draft.startOver(instrument);
   }
 
   /// Loops from the first missed bar through the last, at 70 percent.
@@ -594,89 +587,53 @@ class _AppShellState extends State<AppShell>
   }
 
   /// The stretch that repeats. A song with bar lines loops whole bars,
-  /// so every pass stays in time. The chord lane has no bars and loops
-  /// from its start to its end.
+  /// so every pass stays in time. A song with none loops from its start
+  /// to its end.
+  ///
+  /// The chosen bars are kept in range here. They are remembered across
+  /// Songs, Build, and Practice, and a lane that has just lost its last
+  /// bar is shorter than the loop that was set on it.
   LoopRange? _loopRange() {
     final song = _run.song;
     if (song.lengthMs <= 0) return null;
     final bars = song.bars;
     if (bars.isEmpty) return LoopRange(0, song.lengthMs);
-    return LoopRange(
-      bars[_loopFromBar].startMs,
-      bars[_loopToBar ?? bars.length - 1].endMs,
-    );
+    final last = bars.length - 1;
+    final to = (_loopToBar ?? last).clamp(0, last);
+    return LoopRange(bars[_loopFromBar.clamp(0, to)].startMs, bars[to].endMs);
   }
 
-  /// The lane changed, so its song is built again. [keepPlace] leaves
-  /// the playhead where it is, so a chord can be dropped mid-loop.
-  void _rebuildLane({required bool keepPlace}) {
-    final wasLooping = _laneRun.loop != null;
-    _laneRun.load(
-      songFromLane(_lane, tempoBpm: _laneTempo),
-      keepPlace: keepPlace,
-    );
-    // Loading clears the loop, and the lane's length has changed anyway.
-    if (wasLooping) _laneRun.loop = _loopRange();
+  /// Something in Build changed. When it was the music, the lane's song
+  /// has been built again and goes on the stage. The playhead stays
+  /// where it is unless the draft says otherwise, so a chord can be
+  /// dropped mid-loop.
+  void _onLane() {
+    if (!identical(_draft.song, _laneRun.song)) {
+      final wasLooping = _laneRun.loop != null;
+      _laneRun.load(_draft.song, keepPlace: _draft.keepsPlace);
+      // Loading clears the loop, and the lane's length has changed anyway.
+      if (wasLooping) _laneRun.loop = _loopRange();
+      _syncTicker();
+      _ear.instrument = _run.song.instrument;
+    }
     setState(() {});
   }
 
-  void _acceptLane(LaneDrag drag, int index) {
-    final block = drag.block;
-    if (block != null) {
-      _lane.insert(index, LaneChord(block));
-    } else {
-      final from = drag.from;
-      if (from == null || from == index || from + 1 == index) return;
-      final placed = _lane.removeAt(from);
-      _lane.insert(index > from ? index - 1 : index, placed);
-    }
-    _laneSelected = null;
-    _rebuildLane(keepPlace: true);
+  /// Keeps the built song in the Library under the name it was given.
+  /// Saving again under the same name replaces it.
+  void _saveLane() {
+    final song = _draft.song;
+    unawaited(_library.save(song));
+    setState(() => _savedLane = song);
   }
 
-  void _setLaneDuration(int index, int durationMs) {
-    _lane[index].durationMs = durationMs;
-    _rebuildLane(keepPlace: true);
-  }
-
-  void _removeLane(int index) {
-    _lane.removeAt(index);
-    final selected = _laneSelected;
-    if (selected != null) {
-      if (selected == index) {
-        _laneSelected = null;
-      } else if (selected > index) {
-        _laneSelected = selected - 1;
-      }
-    }
-    _rebuildLane(keepPlace: false);
-  }
-
-  void _addLaneNote(int string, int fret) {
-    _lane.add(
-      LaneNote(
-        string: string,
-        fret: fret,
-        durationMs: _laneValue.msAt(_laneTempo),
-      ),
-    );
-    _laneSelected = _lane.length - 1;
-    _rebuildLane(keepPlace: true);
-  }
-
-  void _addLaneRest() {
-    _lane.add(LaneRest(durationMs: _laneValue.msAt(_laneTempo)));
-    _laneSelected = null;
-    _rebuildLane(keepPlace: true);
-  }
-
-  void _setLaneTechnique(Technique? technique) {
-    final index = _laneSelected;
-    if (index == null || index >= _lane.length) return;
-    final piece = _lane[index];
-    if (piece is! LaneNote) return;
-    piece.technique = technique;
-    _rebuildLane(keepPlace: true);
+  /// Opens one of the player's own songs in Build. [lane] is the song
+  /// as lane pieces.
+  void _editInBuild(TabSong song, List<LanePiece> lane) {
+    _draft.open(song, lane);
+    // It is in the Library exactly as it stands.
+    _savedLane = _draft.song;
+    _go(AppArea.build);
   }
 
   void _chooseSongLevel(SongLevel level) {
@@ -851,6 +808,7 @@ class _AppShellState extends State<AppShell>
         _go(AppArea.songs);
       },
       onRemove: (item) => setState(() => unawaited(_library.remove(item))),
+      onEdit: _editInBuild,
     );
   }
 
@@ -1004,7 +962,12 @@ class _AppShellState extends State<AppShell>
               ),
             const SizedBox(height: 14),
           ],
-          if (_building) ..._chordBook(),
+          if (_building)
+            BuildPanel(
+              draft: _draft,
+              saved: identical(_savedLane, _draft.song),
+              onSave: _saveLane,
+            ),
           _stage(run),
           const SizedBox(height: 16),
           TransportDock(
@@ -1050,118 +1013,6 @@ class _AppShellState extends State<AppShell>
     );
   }
 
-  List<Widget> _chordBook() {
-    final selected = _laneSelected;
-    final offers = selected == null
-        ? const <LaneChip>{}
-        : chipsForLane(_lane, selected);
-    final current = selected != null && selected < _lane.length
-        ? _lane[selected]
-        : null;
-    return [
-      SizedBox(
-        width: 220,
-        child: SegmentSwitch<bool>(
-          choices: const [false, true],
-          label: (notes) => notes ? 'Notes' : 'Chords',
-          choiceKey: (notes) => Key(notes ? 'build-notes' : 'build-chords'),
-          selected: _laneNotes,
-          onSelected: (notes) => setState(() => _laneNotes = notes),
-        ),
-      ),
-      const SizedBox(height: 10),
-      if (!_laneNotes) ...[
-        ChordPicker(
-          group: _group,
-          section: _section,
-          onGroup: (group) => setState(() {
-            _group = group;
-            _section = '';
-          }),
-          onSection: (section) => setState(() => _section = section),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'X muted · O open · 1 index, 2 middle, 3 ring, 4 pinky',
-          style: RiffText.label,
-        ),
-        const SizedBox(height: 8),
-        ChordPalette(blocks: blocksIn(_group, activeSection(_group, _section))),
-      ] else ...[
-        NoteNeck(instrument: Instrument.guitar, onFret: _addLaneNote),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final value in LaneValue.values)
-              PracticeChip(
-                key: Key('lane-value-${value.name}'),
-                label: value.label,
-                selected: value == _laneValue,
-                onTap: () => setState(() => _laneValue = value),
-              ),
-            PracticeChip(
-              key: const Key('lane-rest'),
-              label: 'Rest',
-              selected: false,
-              onTap: _addLaneRest,
-            ),
-          ],
-        ),
-      ],
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 6,
-        children: [
-          for (final tempo in const [60, 80, 100, 120])
-            PracticeChip(
-              key: Key('lane-tempo-$tempo'),
-              label: '$tempo',
-              selected: tempo == _laneTempo,
-              onTap: () {
-                setState(() => _laneTempo = tempo);
-                _rebuildLane(keepPlace: true);
-              },
-            ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      ChordLaneBar(
-        lane: _lane,
-        selected: _laneSelected,
-        onSelect: (index) => setState(() => _laneSelected = index),
-        onDrop: _acceptLane,
-        onDuration: _setLaneDuration,
-        onRemove: _removeLane,
-      ),
-      if (current is LaneNote) ...[
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            PracticeChip(
-              key: const Key('lane-plain'),
-              label: 'Plain',
-              selected: current.technique == null,
-              onTap: () => _setLaneTechnique(null),
-            ),
-            for (final chip in LaneChip.values)
-              if (offers.contains(chip))
-                PracticeChip(
-                  key: Key('lane-chip-${chip.name}'),
-                  label: chip.label,
-                  selected: current.technique == techniqueOfChip(chip),
-                  onTap: () => _setLaneTechnique(techniqueOfChip(chip)),
-                ),
-          ],
-        ),
-      ],
-      const SizedBox(height: 14),
-    ];
-  }
-
   /// The stage, with the end-of-run card over its right side. The card
   /// stays off the left, where the last notes you played still show.
   Widget _stage(PracticeRun run) {
@@ -1169,7 +1020,7 @@ class _AppShellState extends State<AppShell>
       children: [
         DragTarget<LaneDrag>(
           onAcceptWithDetails: (details) {
-            if (_building) _acceptLane(details.data, _lane.length);
+            if (_building) _draft.drop(details.data, _draft.pieces.length);
           },
           builder: (context, candidate, _) => StageView(
             key: const Key('staff'),

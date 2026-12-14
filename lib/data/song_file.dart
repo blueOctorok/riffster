@@ -1,8 +1,10 @@
+import '../models/band_chart.dart';
 import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
 import '../models/tab_note.dart';
 import '../models/tab_song.dart';
 import '../models/technique.dart';
+import '../music/band.dart';
 
 /// A song as it is written to a Library file.
 ///
@@ -19,6 +21,14 @@ Map<String, Object?> songToJson(TabSong song) {
       for (final bar in song.bars) [bar.startMs, bar.endMs, bar.beats],
     ],
     'notes': [for (final note in song.notes) _noteRow(note)],
+    // Left out when the song plays alone, so a file from before bands
+    // and a file written today look the same for such a song.
+    if (song.band case final band?)
+      'band': {
+        'feel': band.feel.name,
+        'chords': band.chords,
+        'bassPlaysTheLine': band.bassPlaysTheLine,
+      },
   };
 }
 
@@ -49,7 +59,24 @@ TabSong? songFromJson(Object? json) {
     tempoBpm: tempo,
     bars: readBars.nonNulls.toList(),
     notes: readNotes.nonNulls.toList(),
+    band: _bandFrom(json['band']),
   );
+}
+
+/// The band a file names, or null. A band is an extra: a feel this
+/// version does not know, or a chart it cannot play, drops the band
+/// and keeps the song.
+BandChart? _bandFrom(Object? json) {
+  if (json case {'feel': final String name, 'chords': final String chords}) {
+    final feel = BandFeel.values.asNameMap()[name];
+    if (feel == null || bandChartProblem(chords) != null) return null;
+    return BandChart(
+      feel: feel,
+      chords: chords,
+      bassPlaysTheLine: json['bassPlaysTheLine'] == true,
+    );
+  }
+  return null;
 }
 
 // `row case [final int a, ...]` asks three things in one go: is this a

@@ -1,5 +1,28 @@
 # Changes
 
+## 2026-12-14 — The finishing pass
+
+One pass to finish the Windows download: Build keeps a song, a pasted tab, an account, and paid generation. Checkout and iOS are not in it. Each part below was landed with `dart analyze` clean and the full test run passing.
+
+### Foundations
+
+- A saved song keeps its band. `songToJson` writes an optional `band` entry (feel, chords, whether the bass plays the line). A file from before has none and still opens. A band this version cannot read is dropped and the song is kept.
+- `writeRiffText` in `lib/music/riff_text.dart` is the reader run backwards. A chord is written as its top note. It is tested by reading back what it wrote.
+- `laneFromSong` in `lib/music/chord_lane.dart` turns a song back into lane pieces, or null when a stack of notes is not a card in the chord book. It is tested against every card.
+- `bandChartProblem` in `lib/music/band.dart` says what is wrong with a chord chart, using the reader the band itself uses.
+
+### Build keeps a song, on both instruments
+
+- **Name and Save.** A name field and a Save button sit at the top of Build. Save writes the lane to the Library under that name. Saving again under the same name replaces it. A Library card of yours has a pencil when the lane can hold that song, and it opens the song in Build with its name, tempo, beats, and band.
+- **Bass.** Build opens on bass. There is no chord book there. Its place is taken by pattern cards (`lib/music/bass_patterns.dart`): pick a root, major or minor, and tap root notes, root and fifth, root and octave, arpeggio, walk up, or pentatonic box. A tap drops one bar of single notes, placed by `placeOnNeck`. The neck is four strings. Switching instrument clears the lane, because a lane is strings and frets.
+- **Bars.** The lane has bar lines, from the tempo and a new choice of three or four beats in a bar. The stage draws them, the loop is whole bars, and a song in three is counted in with three. A new chord card lasts one bar. Dragging an edge snaps to a sixteenth. A tempo change keeps every piece the same number of beats.
+- **A band.** A Band row picks a feel, or no band. Chord cards write the chart themselves, a beat at a time. A lane of single notes takes a typed chart such as `Am | G | F | E`, and a chord the band does not know is named under the field. Under a sus or an add9 the band plays root and fifth. It sits out a bar with a diminished or augmented chord. The chart is saved with the song.
+- **Where it lives.** `LaneDraft` (`lib/music/lane_draft.dart`) is the song being built and every change that can be made to it. `BuildPanel` (`lib/widgets/build/build_panel.dart`) draws it. The shell only puts the draft's song on the stage. About 150 lines came out of `app_shell.dart`.
+- **Why the lane counts in steps.** A piece's length is kept in milliseconds, and a sixteenth at 80 bpm is 187.5 of them. Lengths added end to end drift off the bar lines. `songFromLane` turns each length into steps of a 24th of a beat and adds the steps, so the rounding happens once per piece and never piles up.
+- **Typing.** Space, R, and L drive the stage from anywhere, which would have kept them out of the name field. `TypingGuard` (`lib/widgets/typing_guard.dart`) stops a typed key from reaching the stage while a text field has it.
+
+One test described a rule this changes and was rewritten: `a bass still gets its own warm-up and its own stage` checked that a bass could not open Build. It now checks that it can.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.

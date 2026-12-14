@@ -155,6 +155,21 @@ List<BandNote> bandFor(TabSong song, {required BandSeat seat}) {
   return notes..sort((a, b) => a.timeMs.compareTo(b.timeMs));
 }
 
+/// What is wrong with a chord chart, in plain words. Null when the
+/// band can play it.
+///
+/// This is the same reader [bandFor] uses, so a chart that passes here
+/// cannot fail on the stage.
+String? bandChartProblem(String chords) {
+  if (chords.trim().isEmpty) return 'Type the chords, a bar at a time.';
+  try {
+    _chartBars(chords);
+    return null;
+  } on FormatException catch (error) {
+    return '${error.message}: ${error.source}';
+  }
+}
+
 /// What each drum letter means: how hard the hit is.
 const _drumStrength = {'X': 1.0, 'x': 0.75, 'o': 0.45};
 

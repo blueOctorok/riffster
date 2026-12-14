@@ -103,12 +103,14 @@ Everything here is built. The band took the drum groove's place and was built on
 
 ### Stage 6: Build for bass
 
-The owner has a bass again (2026-12-14), so this can be picked up. It is not started. Choosing bass is back: the first-launch question and the rail switch. The guitar chord book stays the guitar book.
+Built 2026-12-14. The guitar chord book stays the guitar book.
 
-- [ ] The lane accepts a grip, a single note, a pattern, or a rest. Guitar chord behaviour and tests do not change.
-- [ ] Clickable bass neck, frets 0 to 12, with note names.
-- [ ] Pattern cards drawn from the chosen root.
-- [ ] Lane tempo, eighth-note snap, bar lines in 4/4.
+- [x] The lane accepts a grip, a single note, a pattern, or a rest. Guitar chord behaviour and tests do not change.
+- [x] Clickable bass neck, frets 0 to 12, four strings.
+- [x] Pattern cards drawn from the chosen root: root notes, root and fifth, root and octave, arpeggio, walk up, pentatonic box, major or minor.
+- [x] Lane tempo, a snap to a sixteenth, and bar lines in three or four beats.
+- [x] Name and Save to the Library, Edit from a Library card, and a band with a feel and a chord chart.
+- [ ] The owner builds a bass line and a guitar change, saves each, and edits each. Needs a bass, a guitar, and ears.
 
 ### Stage 7: Create, on a private test key
 
@@ -239,8 +241,8 @@ No Claude. A named lane is saved with the same login as a generated song. The fi
 - [x] A small neck drops one note on any string, frets 0 to 12. A rest drops silence. Built 2026-12-03.
 - [x] Vibrato, bend, slide, hammer, and pull are drawn on the note. The note's Hit, Early, Late, or Miss is unchanged. A technique the signal can prove gets its own tick, so a bend is not marked wrong. Tap, palm mute, accent, and a shift slide are timing only. The pass marks are first guesses.
 - [ ] Record ten clips and tune those pass marks: a picked note, a hammer-on, a pull-off, a legato slide, a half bend, a full bend, vibrato, tremolo picking, a palm-muted chug, and a fret-hand mute. Use the debug clip button. Do not loosen a test to make a number pass.
-- [ ] Name the lane and keep a hit streak in the local score file.
-- [ ] A time signature. The lane is 60 bpm for now, and the gap between chords is the duration.
+- [x] Name the lane and keep it in the Library. Built 2026-12-14. A kept song scores like any other, in the local score file.
+- [x] Bars of three or four beats, at 60, 80, 100, or 120. Built 2026-12-14. Other time signatures are not planned.
 
 ## Later, only if we still want them
 
