@@ -45,8 +45,8 @@ class SettingsStore {
       final saved = jsonDecode(file.readAsStringSync());
       if (saved is! Map) return;
       final instrument = Instrument.values.asNameMap()[saved['instrument']];
-      // An instrument that is switched off for now reads as none, and
-      // the app opens on the one that is offered.
+      // An instrument the app does not offer reads as none, the same
+      // as never having chosen one.
       _instrument = offeredInstruments.contains(instrument) ? instrument : null;
       _neck = neckThemes.firstWhere(
         (neck) => neck.name == saved['neck'],

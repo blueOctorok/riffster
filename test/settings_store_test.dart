@@ -75,18 +75,21 @@ void main() {
     expect(again.seat, BandSeat.lead);
   });
 
-  test('a saved bass opens as the instrument that is offered', () {
+  test('a saved instrument is remembered, and an unknown one is not', () {
     final file = File(
       '${Directory.systemTemp.path}${Platform.pathSeparator}riffster-bass-test.json',
     );
     file.writeAsStringSync('{"instrument": "bass"}');
     addTearDown(file.deleteSync);
 
-    // Null is "not chosen yet", and the app then opens on the first
-    // instrument on offer.
-    expect(SettingsStore.fromFile(file).instrument, isNull);
+    expect(SettingsStore.fromFile(file).instrument, Instrument.bass);
 
     file.writeAsStringSync('{"instrument": "guitar"}');
     expect(SettingsStore.fromFile(file).instrument, Instrument.guitar);
+
+    // Null is "not chosen yet". An instrument the app does not offer
+    // reads that way.
+    file.writeAsStringSync('{"instrument": "banjo"}');
+    expect(SettingsStore.fromFile(file).instrument, isNull);
   });
 }

@@ -62,17 +62,20 @@ StageView _stage(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('with one instrument on offer, the first launch asks nothing', (
-    tester,
-  ) async {
+  testWidgets('the first launch asks which instrument', (tester) async {
     await _open(tester, instrument: null);
 
-    expect(find.text('What are you playing?'), findsNothing);
+    expect(find.text('What are you playing?'), findsOneWidget);
+    expect(find.byKey(const Key('choose-bass')), findsOneWidget);
+    expect(find.byKey(const Key('choose-guitar')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('choose-guitar')));
+    await tester.pumpAndSettle();
+
     expect(find.text('What are we playing today?'), findsOneWidget);
     expect(find.text('100 bpm · Guitar'), findsOneWidget);
-    // Nothing to switch between, so the rail has no switch.
-    expect(find.byKey(const Key('instrument-guitar')), findsNothing);
-    expect(find.byKey(const Key('instrument-bass')), findsNothing);
+    expect(find.byKey(const Key('instrument-guitar')), findsOneWidget);
+    expect(find.byKey(const Key('instrument-bass')), findsOneWidget);
   });
 
   testWidgets('the first-launch question hands back the card that is pressed', (

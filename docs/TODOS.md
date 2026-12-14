@@ -103,7 +103,7 @@ Everything here is built. The band took the drum groove's place and was built on
 
 ### Stage 6: Build for bass
 
-Paused 2026-12-03. The bass was sold. Do not start this until someone can play a bass.
+The owner has a bass again (2026-12-14), so this can be picked up. It is not started. Choosing bass is back: the first-launch question and the rail switch. The guitar chord book stays the guitar book.
 
 - [ ] The lane accepts a grip, a single note, a pattern, or a rest. Guitar chord behaviour and tests do not change.
 - [ ] Clickable bass neck, frets 0 to 12, with note names.
@@ -122,7 +122,9 @@ Paused 2026-12-03. The bass was sold. Do not start this until someone can play a
 
 **Switch to Claude Fable 5.2 for this whole stage, then switch back.**
 
-- [ ] `riffster.xyz` generate route holding the key, sign-in, payment. The app swaps the test key for the site.
+- [ ] `riffster.xyz` generate route holding the key, sign-in, payment. The app swaps the test key for the site. Sign-in and the songs are a new Supabase project in the owner's existing paid organization. The owner created it on 2026-12-07. iOS uses it later. The app does not call it yet. Cursor can read it through `.cursor/mcp.json` after the owner signs in.
+- [ ] Their songs live with that login: a named Build, a generation they kept, and a Guitar Pro song they imported. Delete the app, install it, sign in, and those songs are there, on iOS or on Windows. The machine keeps a copy so the stage does not wait on the network. Decided 2026-12-07. Not built.
+- [ ] One purchase covers iOS and Windows. Buying on iOS includes Windows, and buying on Windows includes iOS. The entitlement lives on the account, so signing in on the other platform already owns it. Decided 2026-12-07. Not built.
 
 ### Stage 9: Guitar gets the same areas
 
@@ -189,10 +191,12 @@ One list of grips: the name, the fret on each string, and the finger on each fre
 - [ ] A personal best for each song is saved in a file next to the app.
 - [ ] No account and no database for those scores. The paid generator on `riffster.xyz` is separate.
 
-## 6. Phones, after the PC version feels fair
+## 6. Phones
+
+iOS waits until the Windows download is proven (decided 2026-12-07). The login it will share is the Supabase project. Android is still later.
 
 - [ ] Android build from this same Flutter project, tested with the iRig.
-- [ ] iPhone and iPad build. That needs a Mac or a cloud Mac, plus the $99 Apple developer account. The instrument plugs in through the iRig. The mic is the input for someone with no interface. The Real Tone cable stays on Windows.
+- [ ] iPhone and iPad build. That needs a Mac or a cloud Mac, plus the $99 Apple developer account. The instrument plugs in through the iRig. The mic is the input for someone with no interface. The Real Tone cable stays on Windows. The iOS app uses the same login as Windows.
 - [ ] Google Play, if we publish Android, is a one-time $25 fee.
 
 ## Download page
@@ -215,19 +219,19 @@ The domain `riffster.xyz` is already registered at Namecheap. The page lives in 
 
 ## Songwriting
 
-Practice is the screen. Songwriting is how a new note list gets onto that screen. Two modes, neither started. Both wait behind a fair iRig score. A generated song and a hand-built song practice the same way: hit, miss, early, late, and a hit streak in the local score file.
+Practice is the screen. Songwriting is how a new note list gets onto that screen. Two modes, neither started. Both wait behind a fair iRig score. A generated song and a hand-built song practice the same way: hit, miss, early, late, and a hit streak in the local score file. The song itself is saved with their login (decided 2026-12-07).
 
 ### Generator mode
 
-Paid. The only online piece. Price and accounts come later, after `riffster.xyz` is up.
+Paid. Sign-in is part of this, because a song they paid to generate has to be there after they delete the app. The price is not settled.
 
 - [ ] The player describes the feel ("a song that sounds like this song"), names chords that must be in it, and picks beginner, intermediate, or advanced.
 - [ ] Claude returns an original note list in that feel. The staff plays it with the same chord names and finger colors as an imported song. The result is not a copy of the named song.
-- [ ] The Windows app calls `riffster.xyz`. That site holds the Anthropic key and checks the purchase. The key is not in the app.
+- [ ] The iOS app and the Windows app call `riffster.xyz`. That site holds the Anthropic key and checks the purchase on the account. A purchase on either platform covers the other. The key is not in either app.
 
 ### Builder mode
 
-Local. No Claude and no account. The first slice is the Build button on the practice screen. The course stays the guided walk. A dropped grip becomes the same note list an imported song uses.
+No Claude. A named lane is saved with the same login as a generated song. The first slice is the Build button on the practice screen. The course stays the guided walk. A dropped grip becomes the same note list an imported song uses.
 
 - [x] Chords shows one group at a time, as chart cards you drag. Open, barre, sevenths, sus, power, and more. Barre picks an E or A shape and a quality, then shows the twelve roots. There is no Next button. Low E is on the left. A higher shape starts at its lowest fret.
 - [x] Drop a block on the lane or the staff to add it. Drop it on a chord to put it in front. Drag a name to move it. Drag the gold edge to change how long it rings. The next chord starts when this one ends.
@@ -249,4 +253,4 @@ Local. No Claude and no account. The first slice is the Build button on the prac
 - A song catalog, including Beatles or Led Zeppelin files shipped by us.
 - Blockchain, a token, or an NFT.
 - Trophies or a game highway. Original chord practice is included. A course built from someone else's songs is not.
-- An account or a hosted database for practice scores. Those stay in a file on the machine. The paid generator is the one online feature, and it lives on `riffster.xyz`.
+- An account or a hosted database for practice scores. Those stay in a file on the machine. Their songs are different: a Build, a generation, and an import they kept live with the login on `riffster.xyz`.

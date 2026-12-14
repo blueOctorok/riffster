@@ -1,5 +1,25 @@
 # Changes
 
+## 2026-12-14 — Bass is offered again
+
+The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.
+
+Checked: `dart analyze` is clean and all 259 tests pass. Three tests described bass as hidden and were rewritten to the new rule: the first launch, the part picker's line about a bass part, and the saved instrument. Not checked: a bass plugged in. The Windows zip was not rebuilt, so the download still offers guitar only.
+
+Build for bass is still not started. On bass, Build stays marked Soon, because that book is guitar shapes. Practice, Songs, import, and the Library already knew how to be a bass.
+
+## 2026-12-07 — Windows first, songs in a new Supabase project
+
+Decided, not built. Finish the Windows download before iOS. What that download has to prove: free practice (already in), import (already saves on the machine), a builder that keeps the song, and paid generation. A login is required so a song they built or paid for is still there after they delete the app. That login is a new Supabase project in the paid organization the owner already has. It is not a set of tables inside the other app. A second project is its own database and its own users, and Supabase bills another compute instance for it, about $10 a month on the default size, on top of the plan. The owner created that project on 2026-12-07. This workspace points Cursor at it through `.cursor/mcp.json` (read only, no key in the file). The app does not call Supabase yet.
+
+## 2026-12-07 — One purchase, iOS and Windows
+
+Decided, not built. The app ships on iOS and on Windows. One purchase covers both: buy on iOS and Windows is included, buy on Windows and iOS is included. One login is the account on either platform, and the songs and the generated content are there after signing in. The auth and the database have to be designed for both from the start. Android stays later.
+
+## 2026-12-07 — Their songs belong to the login
+
+Decided, not built. A song someone built, a song they paid to generate, and a Guitar Pro file they imported are kept with their account on `riffster.xyz`. Delete the app, install it again, sign in, and those songs are still there. The Library folder on the machine stays, so a song opens without waiting on the network, and the account is the copy that survives. Practice scores stay in the local score file. Playing the songs that ship does not require a login. The price is not settled. Nothing in the app or on the site changed for this.
+
 ## 2026-12-03 — Techniques, on the note and on every screen
 
 A note can now say how it is played: hammer-on, pull-off, tap, slide, bend, vibrato, tremolo picking, accent, palm mute, and a fret-hand mute. A Guitar Pro file can also bring let ring, staccato, a ghost note, a harmonic, or a trill. A note with none of that still draws, plays, saves, and scores exactly as it did.
