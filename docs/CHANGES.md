@@ -33,6 +33,19 @@ One test described a rule this changes and was rewritten: `a bass still gets its
 - **Wrong instrument.** A bass tab pasted while guitar is in hand is refused with "A bass tab · switch to Bass to play it", and the reverse. Nothing comes back half read.
 - `lib/import/open_guitar_pro.dart` is now `open_tab_file.dart`, because it opens more than one kind of file.
 
+### MusicXML
+
+- **Proved first.** Three files were written by hand and read through `assets/gp_reader/reader.js` under Node before anything was offered: a bass part with a tab staff, the same file zipped as `.mxl`, and two parts with notes on a stave and no tab. All three read. They are in `test/fixtures/`, and `node tool/check_reader.cjs` now checks them every time it runs.
+- **The picker** takes `.musicxml`, `.xml`, and `.mxl` beside Guitar Pro and text.
+- **A part with a tab staff** plays as written, the same as a Guitar Pro part.
+- **A part with no tab** arrives as pitches and times. `withNotationOnTheNeck` in `lib/import/imported_score.dart` gives it strings and frets when every note is already on a neck at the pitch the file wrote. A part that goes below the guitar's low E is a bass part, and any other is a guitar part, so one part is never offered on both. Nothing is moved an octave to make it fit. A chord becomes its top note. The picker's line says "placed on the neck", because those frets are this app's choice and not the file's. On guitar a low part reads "A bass part · switch to Bass to play it".
+- **Only for MusicXML.** A Guitar Pro part with no strings is a voice or a keyboard, and stays "Not a guitar part".
+- **Found by the proof.** alphaTab's MusicXML reader swaps every space in a title for a non-breaking space. The song would have been saved under a name nobody can type. `reader.js` puts plain spaces back.
+
+- **The octave.** A notation program writes a guitar part an octave above where it sounds, and says so with a transpose. The reader check adds that line to the hand-written file and sees the pitches come out an octave lower, which is the pitch the app listens for.
+
+Not checked: a MusicXML file opened in the app itself, and a file exported from a real notation program. The reader was run under Node, which is the same alphaTab file the app's hidden page loads.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.

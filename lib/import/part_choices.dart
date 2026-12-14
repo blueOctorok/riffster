@@ -67,6 +67,8 @@ PartChoice _choiceFor(Instrument playing, ImportedTrack track) {
 /// Adds the tuning when it is not the standard one. The frets in the
 /// file are only right on an instrument tuned the same way.
 String _withTuning(String notes, ImportedTrack track) {
+  // The file had no tab, so the frets are this app's choice.
+  if (track.placed) return '$notes · placed on the neck';
   final standard = track.instrument!.openStringMidi;
   for (var i = 0; i < standard.length; i++) {
     if (track.tuning[i] != standard[i]) {

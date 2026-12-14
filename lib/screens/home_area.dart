@@ -50,7 +50,7 @@ class HomeArea extends StatelessWidget {
   static String _blurb(AppArea area, Instrument instrument) {
     return switch (area) {
       AppArea.songs =>
-        'Open a Guitar Pro file or a text tab and play along with it.',
+        'Open a tab file or paste a tab, and play along with it.',
       AppArea.practice =>
         'Scales, drills, and finding a named note, scored as you play.',
       AppArea.build =>

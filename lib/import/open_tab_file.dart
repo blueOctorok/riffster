@@ -14,16 +14,21 @@ import 'part_choices.dart';
 
 const guitarProExtensions = ['gp', 'gp3', 'gp4', 'gp5', 'gpx'];
 
+/// MusicXML, as a notation program exports it. `.mxl` is the same file
+/// zipped. All three were read through the reader before being offered:
+/// see `tool/check_reader.cjs`.
+const musicXmlExtensions = ['musicxml', 'xml', 'mxl'];
+
 /// A tab saved as plain text.
 const textTabExtensions = ['txt', 'tab'];
 
 /// Asks for a tab file and returns the part the player chose, as a
 /// song for [playing].
 ///
-/// A Guitar Pro file goes to the reader. A text file is shown in the
-/// paste dialog first, because its tempo and its rhythm are the
-/// player's to settle. A cancelled dialog returns null, and the song on
-/// the stage stays.
+/// A Guitar Pro or MusicXML file goes to the reader. A text file is
+/// shown in the paste dialog first, because its tempo and its rhythm
+/// are the player's to settle. A cancelled dialog returns null, and the
+/// song on the stage stays.
 Future<TabSong?> openTabFile(
   BuildContext context,
   GuitarProReader reader, {
@@ -32,7 +37,11 @@ Future<TabSong?> openTabFile(
   final files = await FilePicker.pickFiles(
     dialogTitle: 'Open a tab file',
     type: FileType.custom,
-    allowedExtensions: [...guitarProExtensions, ...textTabExtensions],
+    allowedExtensions: [
+      ...guitarProExtensions,
+      ...musicXmlExtensions,
+      ...textTabExtensions,
+    ],
   );
   if (files.isEmpty) return null;
 
@@ -40,9 +49,10 @@ Future<TabSong?> openTabFile(
   final path = picked.path;
   if (path == null) return null;
   final name = picked.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
+  final extension = picked.extension?.toLowerCase();
   final bytes = await File(path).readAsBytes();
 
-  if (textTabExtensions.contains(picked.extension?.toLowerCase())) {
+  if (textTabExtensions.contains(extension)) {
     if (!context.mounted) return null;
     return showPasteTab(
       context,
@@ -55,7 +65,10 @@ Future<TabSong?> openTabFile(
     );
   }
 
-  final score = await reader.read(bytes);
+  final read = await reader.read(bytes);
+  final score = musicXmlExtensions.contains(extension)
+      ? read.withNotationOnTheNeck()
+      : read;
   if (score.tracks.isEmpty) {
     throw const FormatException('That file has no notes to play.');
   }

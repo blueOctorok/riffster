@@ -33,7 +33,7 @@ List<TabNote> melodyOnBass(
   List<TabNote> part, {
   Register register = Register.low,
 }) {
-  final line = _topLine(part);
+  final line = topLine(part);
   final range = placedRange(Instrument.bass);
   final shift = _octaveShift(line, register, range);
   return placeOnNeck([
@@ -48,7 +48,7 @@ List<TabNote> melodyOnBass(
 }
 
 /// The highest note at each time, in time order.
-List<TabNote> _topLine(List<TabNote> notes) {
+List<TabNote> topLine(List<TabNote> notes) {
   final top = <int, TabNote>{};
   for (final note in notes) {
     final sofar = top[note.timeMs];

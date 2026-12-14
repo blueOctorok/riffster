@@ -162,6 +162,8 @@ Next, as of 2026-12-03. This is the instrument the owner can play.
 - [x] The practice screen scrolls that song instead of the warm-up.
 - [x] One real `.gp` file plays through from the first note to the last. Sample: `test/fixtures/import_check.gp5`.
 - [x] A tab typed as text opens too (2026-12-14). Open on Songs is a menu: Tab file, or Paste a tab. Six lines is a guitar and four is a bass, and the wrong one for the instrument in hand is refused. The notes are exact. The rhythm is a guess the player can change in the dialog.
+- [x] A MusicXML file opens (2026-12-14): `.musicxml`, `.xml`, and `.mxl`. A part with a tab staff plays as written. A part with no tab is placed on the neck only when every note is already on it.
+- [ ] Open a MusicXML file exported from a real notation program in the app. Only hand-written files have been read, and only under Node.
 - [ ] Play a pasted tab with the instrument in hand and see how often the first guess at the rhythm is the right one.
 
 ## Chord book

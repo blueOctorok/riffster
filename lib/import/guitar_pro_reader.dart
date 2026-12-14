@@ -7,7 +7,7 @@ import 'package:webview_windows/webview_windows.dart';
 
 import 'imported_score.dart';
 
-/// Reads a Guitar Pro file by handing the bytes to alphaTab.
+/// Reads a Guitar Pro or MusicXML file by handing the bytes to alphaTab.
 ///
 /// The web view is never shown. It exists so a JavaScript library can
 /// parse the file. The practice screen only receives [ImportedScore].
@@ -22,7 +22,7 @@ class GuitarProReader {
     final script = 'riffsterRead(${jsonEncode(base64Encode(bytes))})';
     final result = await controller.executeScript(script);
     if (result is! Map) {
-      throw const FormatException('Could not read that Guitar Pro file.');
+      throw const FormatException('Could not read that file.');
     }
     final json = Map<String, dynamic>.from(
       result.map((key, value) => MapEntry(key.toString(), value)),

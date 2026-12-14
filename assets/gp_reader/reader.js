@@ -29,7 +29,7 @@ function riffsterReadScore(score) {
     const notes = notesForTrack(score, track);
     if (notes.length === 0) continue;
     tracks.push({
-      name: track.name || "Guitar",
+      name: plainSpaces(track.name) || "Guitar",
       // The pitch of each open string, from the top line of the staff
       // down. Its length is the string count, and its lowest pitch tells
       // a bass from a ukulele. Empty for a voice or a keyboard.
@@ -39,11 +39,18 @@ function riffsterReadScore(score) {
   }
 
   return {
-    title: score.title || "",
+    title: plainSpaces(score.title),
     tempoBpm,
     bars: barsOf(score),
     tracks,
   };
+}
+
+// alphaTab's MusicXML reader swaps every space in a title for a
+// non-breaking one. It looks the same and is a different letter, so a
+// song would be saved under a name nobody can type.
+function plainSpaces(text) {
+  return (text || "").replace(/\u00a0/g, " ");
 }
 
 function tuningOf(staff) {

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
 import '../models/tab_note.dart';
@@ -5,9 +7,11 @@ import '../models/tab_song.dart';
 import '../models/technique.dart';
 import '../music/melody_on_bass.dart';
 import '../music/part_names.dart';
+import '../music/place_on_neck.dart';
 import '../music/position_fingering.dart';
 
-/// A Guitar Pro file after alphaTab has turned it into plain numbers.
+/// A Guitar Pro or MusicXML file after alphaTab has turned it into
+/// plain numbers.
 class ImportedScore {
   const ImportedScore({
     required this.title,
@@ -59,6 +63,20 @@ class ImportedScore {
       tempoBpm: tempo is num && tempo > 0 ? tempo.round() : 120,
       tracks: namePlayableParts(tracks),
       bars: _barsFromJson(json['bars']),
+    );
+  }
+
+  /// This score with a neck for each part that was written as notes on
+  /// a stave and nothing else, when every one of its notes is already
+  /// on that neck. For a MusicXML file, where a guitar part often has
+  /// no tab under it. A Guitar Pro part with no strings is a voice or a
+  /// keyboard, and is left alone.
+  ImportedScore withNotationOnTheNeck() {
+    return ImportedScore(
+      title: title,
+      tempoBpm: tempoBpm,
+      bars: bars,
+      tracks: [for (final track in tracks) track._onItsNeck() ?? track],
     );
   }
 
@@ -115,11 +133,19 @@ class ImportedScore {
 final _standardGuitar = Instrument.guitar.openStringMidi;
 
 class ImportedTrack {
-  ImportedTrack({required this.name, required this.notes, List<int>? tuning})
-    : tuning = tuning ?? _standardGuitar;
+  ImportedTrack({
+    required this.name,
+    required this.notes,
+    List<int>? tuning,
+    this.placed = false,
+  }) : tuning = tuning ?? _standardGuitar;
 
   final String name;
   final List<TabNote> notes;
+
+  /// True when the file had pitches only and the strings and frets
+  /// were chosen here.
+  final bool placed;
 
   /// The pitch of each open string as the file has it, from the top line
   /// of the staff down. Empty for a part with no strings, such as a voice
@@ -145,6 +171,43 @@ class ImportedTrack {
   bool isAsLowAs(Instrument instrument) {
     if (tuning.isEmpty) return false;
     return (tuning.last - instrument.openStringMidi.last).abs() <= 5;
+  }
+
+  /// This part with strings and frets, or null when it already has
+  /// them or does not fit a neck.
+  ///
+  /// A part that goes below the guitar's low E is a bass part, and any
+  /// other is a guitar part. That one question settles the instrument,
+  /// so a part is never offered on both. Every note then has to be on
+  /// that neck at the pitch the file wrote. Nothing is moved an octave
+  /// to make it fit: a part that does not fit was not written for it.
+  ImportedTrack? _onItsNeck() {
+    if (tuning.isNotEmpty) return null;
+    // One string plays one note here, so a chord is its top note.
+    final line = topLine(notes);
+    final lowest = line.map((note) => note.midi).reduce(min);
+    final instrument = lowest < Instrument.guitar.openStringMidi.last
+        ? Instrument.bass
+        : Instrument.guitar;
+    final range = placedRange(instrument);
+    final fits = line.every(
+      (note) => note.midi >= range.lowest && note.midi <= range.highest,
+    );
+    if (!fits) return null;
+    return ImportedTrack(
+      name: name,
+      tuning: instrument.openStringMidi,
+      placed: true,
+      notes: placeOnNeck([
+        for (final note in line)
+          (
+            timeMs: note.timeMs,
+            durationMs: note.durationMs,
+            midi: note.midi,
+            technique: null,
+          ),
+      ], instrument: instrument),
+    );
   }
 }
 
