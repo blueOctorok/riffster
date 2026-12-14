@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -6,44 +7,61 @@ import 'package:flutter/material.dart';
 import '../models/instrument.dart';
 import '../models/tab_song.dart';
 import '../widgets/part_picker.dart';
+import '../widgets/paste_tab_dialog.dart';
 import 'guitar_pro_reader.dart';
 import 'imported_score.dart';
 import 'part_choices.dart';
 
 const guitarProExtensions = ['gp', 'gp3', 'gp4', 'gp5', 'gpx'];
 
-/// Asks for a Guitar Pro file and returns the part the player chose,
-/// as a song for [playing].
+/// A tab saved as plain text.
+const textTabExtensions = ['txt', 'tab'];
+
+/// Asks for a tab file and returns the part the player chose, as a
+/// song for [playing].
 ///
-/// A cancelled dialog returns null. The song on the stage stays.
-Future<TabSong?> openGuitarPro(
+/// A Guitar Pro file goes to the reader. A text file is shown in the
+/// paste dialog first, because its tempo and its rhythm are the
+/// player's to settle. A cancelled dialog returns null, and the song on
+/// the stage stays.
+Future<TabSong?> openTabFile(
   BuildContext context,
   GuitarProReader reader, {
   required Instrument playing,
 }) async {
   final files = await FilePicker.pickFiles(
-    dialogTitle: 'Open a Guitar Pro file',
+    dialogTitle: 'Open a tab file',
     type: FileType.custom,
-    allowedExtensions: guitarProExtensions,
+    allowedExtensions: [...guitarProExtensions, ...textTabExtensions],
   );
   if (files.isEmpty) return null;
 
   final picked = files.first;
   final path = picked.path;
   if (path == null) return null;
+  final name = picked.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
+  final bytes = await File(path).readAsBytes();
 
-  final score = await reader.read(await File(path).readAsBytes());
+  if (textTabExtensions.contains(picked.extension?.toLowerCase())) {
+    if (!context.mounted) return null;
+    return showPasteTab(
+      context,
+      playing: playing,
+      // A text file from an old site is often not UTF-8. A letter that
+      // does not read becomes a mark, and the tab lines are plain
+      // ASCII either way.
+      text: utf8.decode(bytes, allowMalformed: true),
+      name: name,
+    );
+  }
+
+  final score = await reader.read(bytes);
   if (score.tracks.isEmpty) {
     throw const FormatException('That file has no notes to play.');
   }
 
   if (!context.mounted) return null;
-  return choosePart(
-    context,
-    score,
-    playing: playing,
-    fallbackTitle: picked.name.replaceFirst(RegExp(r'\.[^.]+$'), ''),
-  );
+  return choosePart(context, score, playing: playing, fallbackTitle: name);
 }
 
 /// Turns one part of [score] into a song for [playing].

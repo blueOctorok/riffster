@@ -23,6 +23,16 @@ One pass to finish the Windows download: Build keeps a song, a pasted tab, an ac
 
 One test described a rule this changes and was rewritten: `a bass still gets its own warm-up and its own stage` checked that a bass could not open Build. It now checks that it can.
 
+### A pasted tab
+
+- **Open is a menu.** Open on Songs now offers Tab file and Paste a tab. The button is the size it was. Tab file also takes a `.txt` or `.tab` file, which opens in the paste dialog with the text filled in.
+- **The dialog** takes the tab, a name, a tempo, and what one dash is worth. A line under them says how many bars and notes it reads as, or why it does not read. Open is dim until it reads and has a name.
+- **The reader** is `readTextTab` in `lib/import/text_tab.dart`. Six lines is a guitar and four is a bass. Lyrics and chord names between the lines are skipped. `h p / \ t` before a fret and `b ~` after it become techniques, and `x` is a muted string. A mark it does not know is dropped and the note is kept. A line named something other than its usual string is tuned to that note, so `D` on the lowest guitar line is drop D.
+- **The rhythm is a guess.** A text tab writes pitches and no lengths. The first guess gives each bar four beats and reads a fret's place across the bar's width as its place in those beats, to the nearest sixteenth. That suits a tab whose bars are typed as wide as their notes need. A tab typed on a strict grid reads better as a sixteenth or an eighth a dash, which is the other two choices. A tab with no bar lines is always one dash, one step.
+- **The padding dash.** Most tabs put one dash after each bar line for room. Counted as music, it would make every note on beat one a sixteenth late. When every bar on every line opens with a dash, that column is left out.
+- **Wrong instrument.** A bass tab pasted while guitar is in hand is refused with "A bass tab · switch to Bass to play it", and the reverse. Nothing comes back half read.
+- `lib/import/open_guitar_pro.dart` is now `open_tab_file.dart`, because it opens more than one kind of file.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.

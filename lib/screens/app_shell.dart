@@ -15,7 +15,7 @@ import '../data/library_item.dart';
 import '../data/library_store.dart';
 import '../data/settings_store.dart';
 import '../import/guitar_pro_reader.dart';
-import '../import/open_guitar_pro.dart';
+import '../import/open_tab_file.dart';
 import '../models/band_chart.dart';
 import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
@@ -33,6 +33,8 @@ import '../theme/neck_theme.dart';
 import '../theme/riffster_theme.dart';
 import '../widgets/build/build_panel.dart';
 import '../widgets/create/create_form.dart';
+import '../widgets/open_menu.dart';
+import '../widgets/paste_tab_dialog.dart';
 import '../widgets/segment_switch.dart';
 import '../widgets/finger_colors.dart';
 import '../widgets/practice/band_controls.dart';
@@ -523,15 +525,27 @@ class _AppShellState extends State<AppShell>
     _ear.instrument = _run.song.instrument;
   }
 
-  Future<void> _open() async {
+  /// Asks for a tab file: Guitar Pro, or a tab saved as text.
+  Future<void> _open() {
+    return _openFrom(
+      () => openTabFile(context, _reader, playing: _songRun.song.instrument),
+    );
+  }
+
+  /// Asks for a tab typed or pasted as text.
+  Future<void> _pasteTab() {
+    return _openFrom(
+      () => showPasteTab(context, playing: _songRun.song.instrument),
+    );
+  }
+
+  /// Puts the song [ask] comes back with on the stage and in the
+  /// Library. Null from [ask] is a closed dialog, and nothing changes.
+  Future<void> _openFrom(Future<TabSong?> Function() ask) async {
     if (_opening) return;
     setState(() => _opening = true);
     try {
-      final song = await openGuitarPro(
-        context,
-        _reader,
-        playing: _songRun.song.instrument,
-      );
+      final song = await ask();
       if (mounted && song != null) {
         // Kept from here on, so it opens again without the file.
         unawaited(_library.save(song));
@@ -895,9 +909,10 @@ class _AppShellState extends State<AppShell>
                   ),
                 ),
                 const SizedBox(width: 12),
-                OutlinedButton(
-                  onPressed: _opening ? null : _open,
-                  child: Text(_opening ? 'Opening…' : 'Open'),
+                OpenMenu(
+                  opening: _opening,
+                  onTabFile: _open,
+                  onPasteTab: _pasteTab,
                 ),
               ],
               const SizedBox(width: 20),

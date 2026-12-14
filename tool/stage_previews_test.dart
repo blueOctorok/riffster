@@ -19,7 +19,7 @@ import 'package:riffster/data/demo_song.dart';
 import 'package:riffster/data/library_item.dart';
 import 'package:riffster/data/library_store.dart';
 import 'package:riffster/data/settings_store.dart';
-import 'package:riffster/import/open_guitar_pro.dart';
+import 'package:riffster/import/open_tab_file.dart';
 import 'package:riffster/models/instrument.dart';
 import 'package:riffster/models/tab_note.dart';
 import 'package:riffster/models/tab_song.dart';

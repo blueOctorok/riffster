@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riffster/import/imported_score.dart';
-import 'package:riffster/import/open_guitar_pro.dart';
+import 'package:riffster/import/open_tab_file.dart';
 import 'package:riffster/models/instrument.dart';
 import 'package:riffster/models/tab_song.dart';
 import 'package:riffster/theme/riffster_theme.dart';
