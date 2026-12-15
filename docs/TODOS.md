@@ -2,6 +2,19 @@
 
 Check these off in order. The product decisions live in `PROJECT_ROADMAP.md`. Do not pull in Proven or `resume-wallet`.
 
+## The owner's test of the 14 December download
+
+Set up first: the Supabase sign-in email shows the code (`{{ .Token }}`), and the three settings are on Vercel (they are named in `riffster-site/README.md`). Then do this list once on bass and once on guitar, in order.
+
+- [ ] Sign in with the emailed code. Close the app, open it, and the address is still on the rail.
+- [ ] Build a song with a band, name it, save it. Open it from the Library with the pencil, change it, save again.
+- [ ] Paste a tab from Open on Songs and play it.
+- [ ] Open a file: a Guitar Pro file, and a MusicXML file if one is to hand. A part for the other instrument is refused and says which to switch to.
+- [ ] Every Practice page, a few chips on each.
+- [ ] One generation of each kind in Create: a lick, a riff, an exercise, a song. Then the row under "With the open song".
+- [ ] A song by name, as a version. It is the one that most needs ears.
+- [ ] Close the app, delete the `library` folder beside the settings, open the app, sign in, and see the songs come back.
+
 ## Bass first: the nine stages
 
 Since 2026-11-11 this section is the order of work. The numbered sections further down are the earlier guitar-first list. They are kept for their history, and their open items are picked up by the stage named here.
