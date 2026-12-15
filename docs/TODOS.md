@@ -124,7 +124,8 @@ Built 2026-12-14. The guitar chord book stays the guitar book.
 - [x] A Song kind, 16 or 32 bars. Built 2026-12-14.
 - [x] Everything the AI writes gets its own name, numbered when taken, and is kept in the Library and with the account. Built 2026-12-14.
 - [x] Continue: for the open song in Create, and for the lane in Build. Built 2026-12-14.
-- [ ] The other assists: variation, easier, harder, a riff from the misses, a bass line under the chords.
+- [x] Easier: the open song in Create, the lane in Build. One note at a time, 32 bars of four beats or shorter. Built 2026-12-14.
+- [ ] The other assists: variation, harder, a riff from the misses, a bass line under the chords.
 - [ ] The owner makes one of each kind on bass and on guitar and plays it. Needs ears.
 - [ ] A legal check on what the AI is asked to write, before checkout is built. The app no longer tells the AI what it may not write (decided 2026-12-14), so this is the gate on taking money.
 

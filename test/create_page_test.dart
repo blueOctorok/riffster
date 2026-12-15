@@ -195,6 +195,69 @@ void main() {
     expect(library.items.first.song.bars, hasLength(2));
   });
 
+  testWidgets('Easier writes the open song again as a song of its own', (
+    tester,
+  ) async {
+    final library = LibraryStore.inMemory();
+    final create = FakeCreate(
+      replies: [
+        'FEEL rock\nCHORDS E5 | A5\nRIFF\nE2:1 G2:1 A2:1 B2:1 | A2:2 E2:2',
+        _reply,
+      ],
+      left: 10,
+    );
+    await openApp(
+      tester,
+      area: AppArea.create,
+      library: library,
+      account: FakeAccount(email: _email),
+      create: create,
+    );
+    await _pressAndWait(tester, 'create-make');
+    await goTo(tester, AppArea.create);
+    await _pressAndWait(tester, 'assist-easier');
+
+    final song = stageOf(tester).run.song;
+    expect(song.title, 'Riff in E, easier');
+    expect(song.notes, hasLength(2));
+    expect(song.bars, hasLength(2));
+    expect(_yours(library), ['riff-in-e-guitar', 'riff-in-e-easier-guitar']);
+    // The first one still has all six notes.
+    expect(library.items.first.song.notes, hasLength(6));
+    expect(create.requests.last.prompt, contains('easier to play'));
+  });
+
+  testWidgets('Easier in Build opens a new song and leaves the lane alone', (
+    tester,
+  ) async {
+    final library = LibraryStore.inMemory();
+    final create = FakeCreate(
+      replies: ['FEEL rock\nCHORDS G\nRIFF\nG2:4'],
+      left: 10,
+    );
+    await openApp(
+      tester,
+      area: AppArea.build,
+      library: library,
+      account: FakeAccount(email: _email),
+      create: create,
+    );
+    await press(tester, find.byKey(const Key('build-notes')));
+    await press(tester, find.byKey(const Key('neck-6-3')));
+    await press(tester, find.byKey(const Key('neck-6-5')));
+    await _pressAndWait(tester, 'assist-easier');
+
+    // On Songs, under a name of its own, and kept.
+    final song = stageOf(tester).run.song;
+    expect(song.title, 'Untitled, easier');
+    expect(song.notes, hasLength(1));
+    expect(_yours(library), ['untitled-easier-guitar']);
+
+    await goTo(tester, AppArea.build);
+    expect(stageOf(tester).run.song.notes, hasLength(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Continue in Build puts the new bars on the end of the lane', (
     tester,
   ) async {

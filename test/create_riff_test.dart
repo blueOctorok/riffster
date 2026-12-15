@@ -73,7 +73,7 @@ void main() {
     }
 
     expect(check(2).song!.title, 'Two bars');
-    expect(check(4).problem, 'The reply was 2 bars, and it has to be 4.');
+    expect(check(4).problem, 'The reply was 2 bars long, and it has to be 4.');
   });
 
   test('a reply that does not add up is refused, and a good one plays', () {

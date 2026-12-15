@@ -114,6 +114,15 @@ Noticed and not changed: on the Techniques page, Doubles and Power put the same 
 - **Tests.** `test/song_assist_test.dart` (the continue prompt, joining, the lane) and `test/create_page_test.dart` (signed out, a kept result, a second one numbered, a Song, a refusal shown as written, Continue in Create and in Build). All with canned replies and made-up music.
 - **Not checked by me.** What a real reply sounds like, and whether a continuation follows on well. That needs ears.
 
+### Make it easier
+
+- **Easier.** A button under "With the open song" in Create, and one beside Continue in Build. It sends the whole line as riff text, with the feel and chords when the song has a band, and asks for the same bars, key, and chords with fewer notes and no techniques. It costs one generation.
+- **Held to two things.** The reply goes through `checkCreateReply` at Easy, so one technique refuses it. And it has to be exactly as many bars as the song, because it is played over the song's own band. That band is carried over untouched. Whatever feel and chords the reply names are not used.
+- **The result is its own song.** It opens on the stage as `<name>, easier`, with its own scores. The song it came from, or the lane, is left as it was. A lane with no name comes back as `Untitled, easier`.
+- **When it is not offered.** The button is dim, and says why, for a song with chords (riff text is one note at a time), a song longer than 32 bars, and a song that is not in four beats. An imported song that passes those is offered like any other.
+- **In the code.** `reworkPrompt` in `lib/music/song_assist.dart` takes the one sentence that says how to rewrite. Harder and Variation, next, are the same function with another sentence. The plan put it in `create_riff.dart`. It is in `song_assist.dart` with the rest of what is done to an open song.
+- **Tests.** Seven more in `test/song_assist_test.dart` and `test/create_page_test.dart`.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.

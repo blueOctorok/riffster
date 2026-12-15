@@ -8,7 +8,8 @@ import 'song_level.dart';
 
 /// One thing the AI can do with a song that is already open.
 enum SongAssist {
-  more(label: 'Continue', suffix: 'continued');
+  more(label: 'Continue', suffix: 'continued'),
+  easier(label: 'Easier', suffix: 'easier');
 
   const SongAssist({required this.label, required this.suffix});
 
@@ -39,6 +40,7 @@ class AssistAsk {
 String? whyNot(SongAssist assist, TabSong song) {
   return switch (assist) {
     SongAssist.more => _notInFour(song),
+    SongAssist.easier => _notInFour(song) ?? _notOneLine(song),
   };
 }
 
@@ -57,6 +59,7 @@ Future<CheckedRiff> askForAssist({
       bars: ask.bars,
       level: ask.level,
     ).then((more) => _mapped(more, (more) => joined(song, more))),
+    SongAssist.easier => _askForRework(send, song, _easierAsk, SongLevel.easy),
   };
   return _mapped(
     checked,
@@ -109,6 +112,64 @@ Write only the new bars. Do not write the bars above again.
 ${replyRules(level, feel: song.band?.feel)}''';
 }
 
+/// The longest song that is sent whole. Past this the reply would not
+/// fit in what the site lets the AI write for one generation.
+const _longestWhole = 32;
+
+const _easierAsk =
+    'Rewrite this line so it is easier to play. Use fewer notes: keep '
+    'the ones that carry the tune and drop the ones between. Use no '
+    'techniques.';
+
+/// The words sent to the AI to write [song] again. [ask] is the one
+/// sentence that says how, and [level] is what the reply is held to.
+/// The whole line goes out, with what the band plays under it.
+String reworkPrompt(TabSong song, String ask, SongLevel level) {
+  final bars = song.bars.length;
+  return '''
+$ask
+Keep the same $bars bars, the same key, and the same chords.
+${neckLine(song.instrument)}
+Tempo ${song.tempoBpm}. ${level.label} level. $bars bars of 4 beats.
+${_bandLine(song, fromBar: 0)}The line:
+${writeRiffText(song)}
+
+${replyRules(level, feel: song.band?.feel)}''';
+}
+
+/// Asks for [song] written again. The reply has to be as many bars as
+/// the song, because it is played over the song's own band, which is
+/// carried over as it is.
+Future<CheckedRiff> _askForRework(
+  CreateSend send,
+  TabSong song,
+  String ask,
+  SongLevel level,
+) async {
+  final checked = await askTwice(
+    send: send,
+    prompt: reworkPrompt(song, ask, level),
+    check: (reply) => checkCreateReply(
+      reply,
+      instrument: song.instrument,
+      tempoBpm: song.tempoBpm,
+      level: level,
+      bars: song.bars.length,
+    ),
+  );
+  return _mapped(
+    checked,
+    (made) => TabSong(
+      title: song.title,
+      tempoBpm: made.tempoBpm,
+      instrument: made.instrument,
+      notes: made.notes,
+      bars: made.bars,
+      band: song.band,
+    ),
+  );
+}
+
 /// [song] with [more] on the end. [more] starts at zero, so its notes
 /// and bars are moved to where [song] stops.
 ///
@@ -153,6 +214,22 @@ String? _notInFour(TabSong song) {
   if (song.bars.isEmpty) return 'This song has no bar lines.';
   if (song.bars.any((bar) => bar.beats != 4)) {
     return 'This song is not in four beats.';
+  }
+  return null;
+}
+
+/// Riff text is one note at a time, so a chord would go out as its top
+/// note alone, and come back as a different song. And the whole line
+/// has to fit in one reply.
+String? _notOneLine(TabSong song) {
+  final times = <int>{};
+  for (final note in song.notes) {
+    if (!times.add(note.timeMs)) {
+      return 'This song has chords. The AI reads one note at a time.';
+    }
+  }
+  if (song.bars.length > _longestWhole) {
+    return 'This song is longer than $_longestWhole bars.';
   }
   return null;
 }

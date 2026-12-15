@@ -186,9 +186,11 @@ CheckedRiff checkCreateReply(
   if (parsed.pitches.isEmpty) {
     return const CheckedRiff.problem('The riff had no notes.');
   }
-  if (bars != null && parsed.bars.length != bars) {
+  final count = parsed.bars.length;
+  if (bars != null && count != bars) {
     return CheckedRiff.problem(
-      'The reply was ${parsed.bars.length} bars, and it has to be $bars.',
+      'The reply was $count ${count == 1 ? 'bar' : 'bars'} long, and it '
+      'has to be $bars.',
     );
   }
   final List<TabNote> placed;

@@ -357,6 +357,30 @@ class _AppShellState extends State<AppShell>
     _go(AppArea.songs);
   }
 
+  /// What the AI can do with the lane, as buttons beside Save.
+  static const _laneAssists = [SongAssist.more, SongAssist.easier];
+
+  /// Continue grows the lane. Anything else leaves the lane as it is
+  /// and opens what came back as a song of its own.
+  Future<void> _assistLane(SongAssist assist) {
+    if (assist == SongAssist.more) return _continueLane();
+    final lane = _draft.song;
+    return _askAi(
+      () => askForAssist(
+        send: widget.create.send,
+        assist: assist,
+        ask: AssistAsk(
+          // A lane with no name is titled by its notes, such as
+          // "6:3 · 6:5", which is no name to build another on.
+          song: _draft.name.trim().isEmpty ? lane.withTitle('Untitled') : lane,
+          level: SongLevel.hard,
+          bars: 4,
+        ),
+      ),
+      _openCreated,
+    );
+  }
+
   /// Asks for four more bars and puts them on the end of the lane.
   Future<void> _continueLane() {
     final asked = _draft.song;
@@ -1204,11 +1228,12 @@ class _AppShellState extends State<AppShell>
               saved: identical(_savedLane, _draft.song),
               onSave: _saveLane,
               actions: [
-                AssistButton(
-                  assist: SongAssist.more,
-                  blocked: _aiBlocked ?? whyNot(SongAssist.more, _draft.song),
-                  onPressed: _continueLane,
-                ),
+                for (final assist in _laneAssists)
+                  AssistButton(
+                    assist: assist,
+                    blocked: _aiBlocked ?? whyNot(assist, _draft.song),
+                    onPressed: () => _assistLane(assist),
+                  ),
               ],
             ),
           _stage(run),

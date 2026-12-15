@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riffster/models/band_chart.dart';
 import 'package:riffster/models/instrument.dart';
 import 'package:riffster/models/tab_song.dart';
+import 'package:riffster/music/chord_catalog.dart';
 import 'package:riffster/music/chord_lane.dart';
 import 'package:riffster/music/create_riff.dart';
 import 'package:riffster/music/lane_draft.dart';
@@ -159,6 +160,119 @@ void main() {
       whyNot(SongAssist.more, draft.song),
       'This song is not in four beats.',
     );
+  });
+
+  group('Easier', () {
+    const busy = 'E2:1 G2:1@h A2:1 B2:1 | A2:1/2 A2:1/2 G2:1 B2:2@~';
+
+    test(
+      'sends the whole line and its chords, and asks for fewer notes',
+      () async {
+        late final String prompt;
+        await askForAssist(
+          assist: SongAssist.easier,
+          ask: AssistAsk(song: _song(busy), level: SongLevel.hard, bars: 8),
+          send: (request) async {
+            prompt = request.prompt;
+            return 'FEEL funk\nCHORDS E5 | A5\nRIFF\nE2:4 | A2:4';
+          },
+        );
+
+        expect(prompt, contains('easier to play'));
+        expect(prompt, contains('Use no techniques.'));
+        expect(
+          prompt,
+          contains('Keep the same 2 bars, the same key, and the same chords.'),
+        );
+        expect(prompt, contains('Tempo 100. Easy level. 2 bars of 4 beats.'));
+        expect(
+          prompt,
+          contains(
+            'The band plays funk. The chords under those bars: E5 | A5\n',
+          ),
+        );
+        expect(prompt, contains('The line:\n$busy\n'));
+      },
+    );
+
+    test('comes back with the same bars and the band it had, under a name '
+        'of its own', () async {
+      final song = _song(busy);
+      final checked = await askForAssist(
+        assist: SongAssist.easier,
+        ask: AssistAsk(song: song, level: SongLevel.hard, bars: 8),
+        // The reply names another feel and other chords. Neither is
+        // used: the song keeps its own band.
+        send: (request) async => 'FEEL rock\nCHORDS C | G\nRIFF\nE2:4 | A2:4',
+      );
+
+      final made = checked.song!;
+      expect(made.title, 'Made up, easier');
+      expect(made.bars, hasLength(2));
+      expect(made.notes, hasLength(2));
+      expect(made.band!.feel, BandFeel.funk);
+      expect(made.band!.chords, 'E5 | A5');
+      expect(made.band!.bassPlaysTheLine, song.band!.bassPlaysTheLine);
+      // The song it was made from still has every note.
+      expect(song.notes, hasLength(8));
+    });
+
+    test('is held to Easy, and to the length of the song', () async {
+      final prompts = <String>[];
+      final replies = [
+        // One bar where there were two.
+        'FEEL funk\nCHORDS E5\nRIFF\nE2:4',
+        // The right length, with a hammer-on Easy does not have.
+        'FEEL funk\nCHORDS E5 | A5\nRIFF\nE2:2 G2:2@h | A2:4',
+      ];
+      final checked = await askForAssist(
+        assist: SongAssist.easier,
+        ask: AssistAsk(song: _song(busy), level: SongLevel.hard, bars: 8),
+        send: (request) async {
+          prompts.add(request.prompt);
+          return replies.removeAt(0);
+        },
+      );
+
+      expect(checked.song, isNull);
+      expect(
+        prompts.last,
+        contains(
+          'The last reply was refused: '
+          'The reply was 1 bar long, and it has to be 2.',
+        ),
+      );
+    });
+
+    test('is not offered for chords, a long song, or bars of three', () {
+      expect(whyNot(SongAssist.easier, _song(busy)), isNull);
+
+      final chord = LaneDraft(instrument: Instrument.guitar)
+        ..drop(
+          LaneDrag.block(chordBlocks.firstWhere((block) => block.label == 'G')),
+          0,
+        );
+      expect(
+        whyNot(SongAssist.easier, chord.song),
+        'This song has chords. The AI reads one note at a time.',
+      );
+
+      final long = _song([for (var bar = 0; bar < 33; bar++) 'E2:4'].join('|'));
+      expect(
+        whyNot(SongAssist.easier, long),
+        'This song is longer than 32 bars.',
+      );
+      // It can still be continued, which only sends the last eight.
+      expect(whyNot(SongAssist.more, long), isNull);
+
+      final three = LaneDraft(instrument: Instrument.bass)
+        ..beatsPerBar = 3
+        ..addNote(4, 0);
+      expect(
+        whyNot(SongAssist.easier, three.song),
+        'This song is not in four beats.',
+      );
+    });
   });
 
   group('new bars on the lane', () {
