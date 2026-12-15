@@ -29,7 +29,7 @@ export function PlatformsSection() {
                 <Image
                   src="/media/app-run.jpg"
                   width={1896}
-                  height={874}
+                  height={816}
                   alt="The Riffster app on Windows, part way through a bass warm-up."
                   className="h-auto w-full"
                 />

@@ -27,7 +27,7 @@ export function DownloadSection() {
       <div className="relative mx-auto w-full max-w-6xl px-6">
         <Reveal className="text-center">
           <h2 className="font-serif text-5xl leading-none text-balance text-cream sm:text-7xl">
-            Your bass is right there.
+            Your instrument is right there.
             <span className="block pb-2 text-gold-foil italic">Pick it up.</span>
           </h2>
           <div className="mt-10">

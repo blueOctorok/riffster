@@ -6,7 +6,8 @@ import { SectionHeading } from "@/components/section-heading";
 /** The small capitals the app puts over a figure. */
 const caption = "text-[0.66rem] font-semibold tracking-[0.14em] text-quiet uppercase";
 
-const fileEndings = [".gp", ".gp3", ".gp4", ".gp5", ".gpx"];
+/** Four of the thirteen feels the band can play. */
+const bandFeels = ["Rock", "Funk", "Reggae", "Swing"];
 
 /** The timing check plays 4 clicks to get ready and 8 it measures. */
 const timingClicks = { leadIn: 4, measured: 8 };
@@ -75,16 +76,16 @@ const tools: { title: string; body: string; visual: ReactNode }[] = [
     ),
   },
   {
-    title: "Bring your own tabs",
-    body: "Open a Guitar Pro file you already have and it scrolls along the neck like the warm-up does.",
+    title: "A band behind you",
+    body: "Drums, bass, and a second guitar play under the songs that ship and under every practice line, in thirteen feels. They need a cable or an iRig plugged in.",
     visual: (
       <div className="flex flex-wrap justify-center gap-2">
-        {fileEndings.map((ending) => (
+        {bandFeels.map((feel) => (
           <span
-            key={ending}
-            className="rounded-lg border border-line-strong bg-room-deep px-2.5 py-1 font-mono text-sm text-soft"
+            key={feel}
+            className="rounded-lg border border-line-strong bg-room-deep px-2.5 py-1 text-sm text-soft"
           >
-            {ending}
+            {feel}
           </span>
         ))}
       </div>
@@ -106,13 +107,37 @@ const tools: { title: string; body: string; visual: ReactNode }[] = [
   },
   {
     title: "A straight answer at the end",
-    body: "Your share of notes on time, your best streak, how many ran early or late, and which bar the misses were in.",
+    body: "Your share of notes on time, your best streak, and which bars the misses were in. Then loop those bars slowed down until they come out clean.",
     visual: (
       <div className="flex items-baseline gap-3">
         <span className="font-serif text-6xl leading-none text-gold-foil">91%</span>
         <span className="text-sm text-quiet">on time</span>
       </div>
     ),
+  },
+];
+
+/** The pages of the app's Practice area. Each one puts a line on the stage. */
+const pages = [
+  {
+    name: "Scales",
+    body: "Major, minor, pentatonic, and blues, plus five arpeggios, up the neck to the 12th fret and back.",
+  },
+  {
+    name: "Chords",
+    body: "On guitar, twelve grips taught easiest first, ending on a four-chord change.",
+  },
+  {
+    name: "Drills",
+    body: "Six exercises, from a finger warm-up to octave jumps, in any key and at three levels.",
+  },
+  {
+    name: "Techniques",
+    body: "Thirteen lessons, from hammer-ons and slides to bends and palm mutes, one at a time or mixed.",
+  },
+  {
+    name: "Find the note",
+    body: "The app names a note, and you find it on the neck.",
   },
 ];
 
@@ -130,8 +155,8 @@ export function PracticeSection() {
       <div className="mx-auto w-full max-w-6xl px-6">
         <Reveal>
           <SectionHeading eyebrow="Practice" title="The tools that get a line under your fingers." centered>
-            Everything is one key or one click from the stage, so the bass
-            stays in your hands.
+            Everything is one key or one click from the stage, so the
+            instrument stays in your hands.
           </SectionHeading>
         </Reveal>
         <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -147,6 +172,23 @@ export function PracticeSection() {
             </Reveal>
           ))}
         </div>
+        <Reveal className="mt-5">
+          <div className="glass rounded-3xl p-6 sm:p-8">
+            <h3 className="font-serif text-2xl text-cream">
+              And something to play when you have no song in mind.
+            </h3>
+            <dl className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-5">
+              {pages.map((page) => (
+                <div key={page.name}>
+                  <dt className="text-xs font-semibold tracking-[0.14em] text-gold uppercase">
+                    {page.name}
+                  </dt>
+                  <dd className="mt-2 text-sm leading-6 text-soft">{page.body}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </Reveal>
         <Reveal className="mt-12">
           <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
             {keys.map((key) => (

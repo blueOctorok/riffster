@@ -115,7 +115,7 @@ Everything here is built. The band took the drum groove's place and was built on
 - [ ] Doubles and Power on the Techniques page are the same two notes. A double stop should be a third on the next string. Decide and fix.
 - [ ] The owner listens to the band on the cable and says what is wrong: each member's level, the feel of each groove, any chord that sounds wrong, and whether the notes on screen stay with the sound.
 - [ ] Decide after listening: a band volume knob, the band on the shared Windows path and with nothing plugged in, and guitar notes recorded on the owner's own guitar.
-- [ ] The website still describes a bass app. Decide what it should say now.
+- [x] The website described a bass app. Rewritten for bass and guitar on 2026-12-14, when the full page went back on the homepage.
 
 ### Stage 6: Build for bass
 
@@ -152,7 +152,7 @@ Built 2026-12-14. The guitar chord book stays the guitar book.
 - [x] Sign in with an email and a six-digit code, kept in a file so the next launch is still signed in. Built 2026-12-14.
 - [ ] Owner: sign in with a real email, close the app, open it, and see the address still on the rail. The Supabase sign-in email has to show the code (`{{ .Token }}`) for this to work.
 - [x] `riffster.xyz` generate route holding the key, and the app calling it. Built 2026-12-14. Ten generations a month for each account, counted in the database.
-- [ ] Owner: put `ANTHROPIC_API_KEY`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY` on the Vercel project. Until then Create answers "Create is not set up on the site yet" and names the missing one.
+- [ ] Owner: put `ANTHROPIC_API_KEY`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY` on the Vercel project. Until then Create answers "Create is not set up on the site yet" and names the missing one. Checked on 2026-12-14: the live route answered that `ANTHROPIC_API_KEY` was missing. The homepage now describes Create, so this is the first thing to do.
 - [ ] Payment. Not built, by the owner's decision on 2026-12-14. Until it is, the ten free generations a month are on the owner's Anthropic balance.
 - [ ] Ten a month is a first guess. It is one number, in `generation_limit()` in the database.
 - [x] Their songs live with that login: a named Build, a generation they kept, and a song they imported. The machine keeps a copy so the stage does not wait on the network. Built for Windows 2026-12-14. iOS uses the same table later.
@@ -244,9 +244,12 @@ The domain `riffster.xyz` is already registered at Namecheap. The page lives in 
 - [x] A short Next.js page: what Riffster is, and a download button. Built 2026-11-12. The paid generator will later use a server-only route on this same site. The Anthropic key stays in that server setting and is never sent to the browser or the `.exe`.
 - [x] Rebuilt the same day as a marketing page: clips of the real app, strings you can pluck, the three woods, the practice tools, guitar, and iPhone and Android marked as in the works.
 - [x] Shelved that page the same day. The homepage is a short "still in development" note with the download. The marketing page is at `/preview` and is not linked.
-- [ ] Put the marketing page back on the homepage when the product is ready. Change `src/app/page.tsx` to render `LandingPage`.
-- [x] `tool/site_clips_test.dart` films the clips from the app's own widgets. Film them again whenever the app's look changes. It was changed for the rail on 2026-11-13 and has not been run since.
-- [ ] Film the clips again before the marketing page goes back up. They were filmed with the 80 ms rule, and one note in them reads late at 118 ms, which is now on time. They also show the top bar that the rail replaced.
+- [x] The marketing page is back on the homepage, 2026-12-14, rewritten for what the app does now: both instruments, the four ways a song arrives, the Practice pages, Build on guitar and on bass, Create, and songs that follow the login. The short page and `/preview` were removed.
+- [x] `tool/site_clips_test.dart` films the clips from the app's own widgets. Film them again whenever the app's look changes. Last run 2026-12-14.
+- [x] The clips were filmed again on 2026-12-14, with the rail and the 120 ms rule. Two stills were added, the Library and the Create page.
+- [ ] The page says Create has "a set number of generations a month" and names no price. Say the price there once checkout exists.
+- [ ] The page does not mention a song by name, by the owner's rule that the app does not advertise what the AI may be asked for. The Create still shows the By name chip, because it is the real page.
+- [ ] On the song screen the title "Warm-up" is cut to "Warm…" at the window's starting width, beside the level switch and Open. It shows in the clip at the top of the site. Decide whether the title should get more room.
 - [ ] Decide whether plucking the strings on the page should make a sound.
 - [ ] Decide whether the page should take an email address for "tell me when the phone app is out". It needs somewhere to keep the addresses.
 - [ ] A picture for link previews (the image a link shows when it is pasted into a message). The dog mark is ready to go on it.

@@ -1,6 +1,6 @@
 # Riffster site
 
-The public page says the app is still in development and offers the Windows download. The full marketing page is kept at `/preview` and is not linked from the homepage. The Windows app stays in the folder above this one.
+The homepage is the full page: what the app does, with clips and stills of the real app, and the Windows download. `src/app/page.tsx` only shows `src/components/landing-page.tsx`, which lists the sections, one per file. The Windows app stays in the folder above this one.
 
 ```bash
 npm run dev
@@ -30,7 +30,7 @@ Pack it with Python. `tar -a` writes a tar archive and only borrows the `.zip` n
 
 ## The clips
 
-The videos in `public/media` are the real app, filmed by `tool/site_clips_test.dart` in the project above. Film them again when the app's look changes. It needs an ffmpeg program, and takes about six minutes:
+The videos and the stills in `public/media` are the real app, filmed by `tool/site_clips_test.dart` in the project above. Film them again when the app's look changes. It needs an ffmpeg program, and takes about seven minutes. A clip whose shape changes needs its new `width` and `height` in the section that shows it:
 
 ```bash
 npm install --prefix build/ffmpeg ffmpeg-static

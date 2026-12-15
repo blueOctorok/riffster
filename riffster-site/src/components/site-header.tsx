@@ -3,9 +3,10 @@ import { DownloadButton } from "@/components/download-button";
 
 const links = [
   { href: "#scoring", label: "Scoring" },
-  { href: "#bass", label: "Bass" },
+  { href: "#songs", label: "Songs" },
   { href: "#practice", label: "Practice" },
-  { href: "#platforms", label: "Platforms" },
+  { href: "#build", label: "Build" },
+  { href: "#create", label: "Create" },
 ];
 
 export function SiteHeader() {
@@ -19,7 +20,7 @@ export function SiteHeader() {
           <BrandMark size={34} />
           Riffster
         </a>
-        <nav aria-label="Sections" className="hidden items-center gap-8 md:flex">
+        <nav aria-label="Sections" className="hidden items-center gap-6 md:flex lg:gap-8">
           {links.map((link) => (
             <a
               key={link.href}

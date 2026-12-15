@@ -1,8 +1,9 @@
+import { FeaturePoints, type FeaturePoint } from "@/components/feature-points";
 import { PluckStrings } from "@/components/pluck-strings";
 import { Reveal } from "@/components/reveal";
 import { SectionHeading } from "@/components/section-heading";
 
-const points = [
+const points: FeaturePoint[] = [
   {
     title: "Drawn for four strings",
     body: "Wider spacing and bigger notes than the guitar view, on strings that get fatter toward the low E.",
@@ -12,8 +13,8 @@ const points = [
     body: "The listener reaches below the open E and up to the 24th fret of the G string.",
   },
   {
-    title: "The line is the tune",
-    body: "The warm-up that ships with the app is an original bass line, written to be played on its own.",
+    title: "Play the tune, not only the roots",
+    body: "Open a file and pick the vocal or the lead guitar part. Riffster moves it onto the bass neck, so the bass carries the melody.",
   },
 ];
 
@@ -23,21 +24,17 @@ export function BassSection() {
       <div className="mx-auto w-full max-w-6xl px-6">
         <Reveal>
           <SectionHeading eyebrow="Bass first" title="Built from the low E up." centered>
-            Riffster starts with the bass and treats it as its own instrument.
-            Go on, pluck a string.
+            Riffster started with the bass and treats it as its own
+            instrument, not as a guitar with two strings missing. Go on,
+            pluck a string.
           </SectionHeading>
         </Reveal>
       </div>
       <Reveal className="mt-14">
         <PluckStrings />
       </Reveal>
-      <div className="mx-auto mt-14 grid w-full max-w-6xl gap-10 px-6 sm:grid-cols-3">
-        {points.map((point, index) => (
-          <Reveal key={point.title} delayMs={index * 100}>
-            <h3 className="font-serif text-2xl text-cream">{point.title}</h3>
-            <p className="mt-3 leading-7 text-soft">{point.body}</p>
-          </Reveal>
-        ))}
+      <div className="mx-auto mt-14 w-full max-w-6xl px-6">
+        <FeaturePoints points={points} />
       </div>
     </section>
   );

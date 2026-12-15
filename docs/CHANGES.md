@@ -1,5 +1,19 @@
 # Changes
 
+## 2026-12-14 — The website is the full page again
+
+The homepage had been a short "still in development" note since 12 November, with the full page kept at `/preview`. The full page is the homepage now, rewritten for what the app does.
+
+- **What it says now.** Bass or guitar, where it said bass. A Songs section with the four ways a song arrives: the eighteen that ship, a Guitar Pro or MusicXML file, a pasted tab, and one you make. Practice gained the band and a panel naming its pages: scales, chords, drills, techniques, find the note. The guitar section became Build, with the chord book, the bass pattern cards, and a song that is named and kept. A Create section: a new line, a rework of the open song, an exercise from the misses. Songs that follow the login. The bass section's third point is now the melody on bass.
+- **What it leaves out, on purpose.** No price, because there is no checkout: it says Create needs a sign-in and has a set number of generations a month. No song by name, by the owner's rule that the app does not advertise what the AI may be asked for.
+- **The clips were filmed again.** They were from 12 November and showed a top bar the rail replaced. `tool/site_clips_test.dart` now also saves two stills, the Library and the Create page, through one `_saveStill` that the chord-book picture uses too.
+- **In the code.** Two small parts are shared instead of copied: `FeaturePoints` (a few titled points, side by side or stacked) and `AppStill` (a framed picture of one page of the app). `AppStill` gives the picture a `sizes` hint, which tells the browser how wide it will be shown so a phone does not fetch the full 1596 pixels.
+- **Removed.** `early-page.tsx` and the `/preview` route. Nothing links to either.
+- **One snag worth knowing.** After a route is deleted, `.next` still holds generated type files that name it, and `tsc` fails on a file that is not in the source. Deleting `.next/types` and `.next/dev` clears it. Vercel builds from nothing, so it never sees this.
+- **Checked.** `npx tsc --noEmit`, `npm run lint`, `npm run build`, and `node tool/check_generate.mjs` in `riffster-site`. `dart analyze tool` clean. The built page was opened in a browser and each new section looked at.
+- **Found while checking.** The live generate route answers "Create is not set up on the site yet. Missing: ANTHROPIC_API_KEY." The page now describes Create, so someone who downloads today and presses Make gets that sentence until the three Vercel settings are in.
+- **Noticed, not changed.** In the clip at the top of the page the song title reads "Warm…". That is the app: at the window's starting width the title is cut short beside the level switch and Open. It is in `TODOS.md`.
+
 ## 2026-12-14 — The finishing pass
 
 One pass to finish the Windows download: Build keeps a song, a pasted tab, an account, and paid generation. Checkout and iOS are not in it. Each part below was landed with `dart analyze` clean and the full test run passing.

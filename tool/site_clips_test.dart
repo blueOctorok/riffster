@@ -50,6 +50,9 @@ const _mediaFolder = 'riffster-site/public/media';
 /// The inside of the app's 1280 by 720 window.
 const _window = Size(1264, 681);
 
+/// The window without the rail: the page an area shows.
+final _page = Rect.fromLTRB(200, 0, _window.width, _window.height);
+
 /// Where the stage sits when it is filmed alone, padding and all.
 const _stagePadding = EdgeInsets.fromLTRB(28, 24, 28, 44);
 
@@ -299,12 +302,41 @@ Future<void> _filmStage(
   run.dispose();
 }
 
-/// Opens the whole app on [instrument], goes to [area], and returns
-/// the run on its stage.
-Future<PracticeRun> _openApp(
+/// Saves [crop] of what is on screen as a picture, `name.png`.
+Future<void> _saveStill(
+  WidgetTester tester,
+  String name, {
+  required Rect crop,
+  required double scale,
+}) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_shot),
+  );
+  await tester.runAsync(() async {
+    final whole = await boundary.toImage(pixelRatio: scale);
+    final recorder = ui.PictureRecorder();
+    Canvas(
+      recorder,
+    ).drawImage(whole, Offset(-crop.left * scale, -crop.top * scale), Paint());
+    final cut = await recorder.endRecording().toImage(
+      (crop.width * scale).round(),
+      (crop.height * scale).round(),
+    );
+    final png = await cut.toByteData(format: ui.ImageByteFormat.png);
+    File('$_mediaFolder/$name.png')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(png!.buffer.asUint8List());
+  });
+}
+
+/// Opens the whole app on [instrument] and goes to [area].
+Future<void> _openApp(
   WidgetTester tester,
   Instrument instrument, {
   AppArea area = AppArea.songs,
+  LibraryStore? library,
+  FakeAccount? account,
+  FakeCreate? create,
 }) async {
   // The screen makes a recorder as soon as it is built. No recording
   // plugin exists in a test, so its one call is answered with nothing.
@@ -314,8 +346,8 @@ Future<PracticeRun> _openApp(
   );
   await tester.binding.setSurfaceSize(_window);
   final store = SettingsStore.inMemory(instrument: instrument);
-  final library = LibraryStore.inMemory();
-  final account = FakeAccount();
+  library ??= LibraryStore.inMemory();
+  account ??= FakeAccount();
   await tester.pumpWidget(
     RepaintBoundary(
       key: _shot,
@@ -325,14 +357,13 @@ Future<PracticeRun> _openApp(
         library: library,
         account: account,
         sync: SongSync(library: library, account: account, cloud: FakeCloud()),
-        create: FakeCreate(),
+        create: create ?? FakeCreate(),
       ),
     ),
   );
   // The app opens on Home.
   await tester.tap(find.byKey(Key('area-${area.name}')));
   await tester.pumpAndSettle();
-  return tester.widget<StageView>(find.byType(StageView)).run;
 }
 
 void main() {
@@ -342,7 +373,8 @@ void main() {
     'the whole app, one good run',
     (tester) async {
       await tester.runAsync(loadAppFonts);
-      final run = await _openApp(tester, Instrument.bass);
+      await _openApp(tester, Instrument.bass);
+      final run = tester.widget<StageView>(find.byType(StageView)).run;
       // The clip stops under the play controls. Below them the chip on
       // the rail says "Looking…", which is true of a test and would only
       // puzzle someone watching.
@@ -464,33 +496,50 @@ void main() {
             )
             .first,
       );
-      final cards = Rect.fromLTRB(
-        book.left,
-        book.top,
-        book.right,
-        firstCard.bottom,
+      await _saveStill(
+        tester,
+        'chord-book-row',
+        crop: Rect.fromLTRB(book.left, book.top, book.right, firstCard.bottom),
+        scale: 2,
       );
-      final boundary = tester.renderObject<RenderRepaintBoundary>(
-        find.byKey(_shot),
+    },
+    variant: _onWindows,
+    timeout: _filming,
+  );
+
+  testWidgets(
+    'the Library and the Create page, as stills',
+    (tester) async {
+      await tester.runAsync(loadAppFonts);
+
+      // A Library that has been played: a few best scores on the songs
+      // that ship.
+      final library = LibraryStore.inMemory()
+        ..recordRun('low-road-bass', speed: 1, accuracy: 0.92)
+        ..recordRun('low-road-bass', speed: 0.8, accuracy: 1)
+        ..recordRun('ode-to-joy-bass', speed: 0.5, accuracy: 0.74);
+      await _openApp(
+        tester,
+        Instrument.bass,
+        area: AppArea.library,
+        library: library,
       );
-      await tester.runAsync(() async {
-        const scale = 2.0;
-        final whole = await boundary.toImage(pixelRatio: scale);
-        final recorder = ui.PictureRecorder();
-        Canvas(recorder).drawImage(
-          whole,
-          Offset(-cards.left * scale, -cards.top * scale),
-          Paint(),
-        );
-        final cut = await recorder.endRecording().toImage(
-          (cards.width * scale).round(),
-          (cards.height * scale).round(),
-        );
-        final png = await cut.toByteData(format: ui.ImageByteFormat.png);
-        File('$_mediaFolder/chord-book-row.png')
-          ..parent.createSync(recursive: true)
-          ..writeAsBytesSync(png!.buffer.asUint8List());
-      });
+      await _saveStill(tester, 'library', crop: _page, scale: 1.5);
+
+      // Create as someone signed in sees it, part way through asking.
+      await _openApp(
+        tester,
+        Instrument.bass,
+        area: AppArea.create,
+        account: FakeAccount(email: 'you@example.com'),
+        create: FakeCreate(left: 10),
+      );
+      await tester.enterText(
+        find.byKey(const Key('create-words')),
+        'Slow and dark, with a slide into the last bar',
+      );
+      await tester.pump();
+      await _saveStill(tester, 'create-page', crop: _page, scale: 1.5);
     },
     variant: _onWindows,
     timeout: _filming,

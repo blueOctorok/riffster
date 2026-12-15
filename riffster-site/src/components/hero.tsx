@@ -30,9 +30,11 @@ export function Hero() {
           </span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl animate-rise text-lg leading-8 text-pretty text-soft [animation-delay:180ms] sm:text-xl sm:leading-9">
-          Riffster is a practice app for a real bass. Notes slide along the
-          neck toward a gold line, you play them on your own instrument, and
-          each one is marked the moment it lands.
+          Riffster is a practice app for a real bass or guitar. Notes slide
+          along the neck toward a gold line, you play them on your own
+          instrument, and each one is marked the moment it lands. Play the
+          songs it comes with, open your own tabs, build a song by hand, or
+          have the AI write one.
         </p>
         <div className="mt-10 flex animate-rise flex-wrap items-center justify-center gap-4 [animation-delay:270ms]">
           <DownloadButton />
@@ -44,7 +46,7 @@ export function Hero() {
           </a>
         </div>
         <p className="mt-5 animate-rise text-sm text-quiet [animation-delay:360ms]">
-          Early build · {windowsBuild.size} · No account
+          Early build · {windowsBuild.size} · No account needed to play
         </p>
       </div>
       {/* Perspective lives on the parent. It is what makes the window's tilt look deep. */}
@@ -54,8 +56,8 @@ export function Hero() {
             <LoopVideo
               name="app-run"
               width={1896}
-              height={874}
-              label="The Riffster app counting in and playing a bass warm-up, with each note marked as it is played."
+              height={816}
+              label="The Riffster app counting in and playing a bass warm-up, with each note marked as it is played. A rail down the left lists Home, Songs, Practice, Build, Create, and Library."
               eager
               className="block h-auto w-full"
             />

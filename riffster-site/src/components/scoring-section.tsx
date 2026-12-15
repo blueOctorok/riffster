@@ -59,6 +59,10 @@ export function ScoringSection() {
             ))}
           </ul>
           <TimingGauge />
+          <p className="mt-6 text-sm leading-6 text-quiet">
+            A hammer-on, a slide, a bend, and vibrato are drawn on the note,
+            and each gets its own tick when the app hears it.
+          </p>
         </Reveal>
       </div>
     </section>
