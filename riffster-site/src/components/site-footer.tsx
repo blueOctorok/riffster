@@ -4,7 +4,7 @@ export function SiteFooter() {
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8">
         <span className="font-serif text-2xl text-cream">Riffster</span>
         <p className="text-sm text-quiet">
-          A practice app and songwriter for bass and guitar. An early build,
+          A practice app and songwriter for guitar and bass. An early build,
           made in 2026.
         </p>
       </div>

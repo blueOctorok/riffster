@@ -2,11 +2,10 @@ import { BrandMark } from "@/components/brand-mark";
 import { DownloadButton } from "@/components/download-button";
 
 const links = [
-  { href: "#scoring", label: "Scoring" },
+  { href: "#instruments", label: "Instruments" },
+  { href: "#scoring", label: "Note detection" },
   { href: "#songs", label: "Songs" },
   { href: "#practice", label: "Practice" },
-  { href: "#build", label: "Build" },
-  { href: "#create", label: "Create" },
 ];
 
 export function SiteHeader() {

@@ -18,7 +18,7 @@ const serif = Instrument_Serif({
 export const metadata: Metadata = {
   title: "Riffster — play the line, the app hears it",
   description:
-    "A practice app for a real bass or guitar. Notes slide along the neck, you play them, and each one is marked for pitch and timing. Open your own tabs, build a song, or have the AI write one. Out now for Windows.",
+    "A practice app for guitar and bass that hears every note you play. Open your own tabs, build a song, or have the AI write one. Out now for Windows.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

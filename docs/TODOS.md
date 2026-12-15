@@ -247,7 +247,9 @@ The domain `riffster.xyz` is already registered at Namecheap. The page lives in 
 - [x] The marketing page is back on the homepage, 2026-12-14, rewritten for what the app does now: both instruments, the four ways a song arrives, the Practice pages, Build on guitar and on bass, Create, and songs that follow the login. The short page and `/preview` were removed.
 - [x] `tool/site_clips_test.dart` films the clips from the app's own widgets. Film them again whenever the app's look changes. Last run 2026-12-14.
 - [x] The clips were filmed again on 2026-12-14, with the rail and the 120 ms rule. Two stills were added, the Library and the Create page.
-- [ ] The page says Create has "a set number of generations a month" and names no price. Say the price there once checkout exists.
+- [x] Cut down the same day on the owner's notes: seven sections where there were ten, about half the words, guitar and bass as equals (the plucked neck switches between them and opens on guitar), and the three wood clips filmed again on guitar.
+- [ ] Owner asked for the page to mention turning PDF tabs into notes. The app does not read a PDF, so the page does not say so. Decide whether to build it. A PDF that holds typed tab text is the small version: pull the text out and hand it to the text tab reader that already exists. A scanned or engraved PDF is a picture of music, needs image recognition, and is a much larger job.
+- [ ] The page says the AI has "a set number of requests a month" and names no price. Say the price there once checkout exists.
 - [ ] The page does not mention a song by name, by the owner's rule that the app does not advertise what the AI may be asked for. The Create still shows the By name chip, because it is the real page.
 - [ ] On the song screen the title "Warm-up" is cut to "Warm…" at the window's starting width, beside the level switch and Open. It shows in the clip at the top of the site. Decide whether the title should get more room.
 - [ ] Decide whether plucking the strings on the page should make a sound.

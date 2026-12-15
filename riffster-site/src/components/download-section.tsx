@@ -36,6 +36,7 @@ export function DownloadSection() {
           <p className="mt-5 text-sm text-quiet">
             Windows 10 or 11 · {windowsBuild.size} · Build from {windowsBuild.builtOn}
           </p>
+          <p className="mt-2 text-sm text-quiet">iPhone and Android are next.</p>
         </Reveal>
         <ol className="mt-20 grid gap-5 md:grid-cols-3">
           {firstRun.map((step, index) => (

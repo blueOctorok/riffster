@@ -58,7 +58,7 @@ export function NeckPicker() {
               videos.current[index] = element;
             }}
             aria-hidden={index !== chosen}
-            aria-label={`A bass warm-up scrolling along the ${neck.name.toLowerCase()} board.`}
+            aria-label={`A guitar warm-up scrolling along the ${neck.name.toLowerCase()} board.`}
             className={`absolute inset-0 size-full transition-opacity duration-500 ${index === chosen ? "opacity-100" : "opacity-0"}`}
             poster={`/media/neck-${neck.id}.jpg`}
             // The two hidden boards start loading once the section is

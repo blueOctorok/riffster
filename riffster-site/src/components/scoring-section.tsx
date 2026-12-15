@@ -7,12 +7,12 @@ const marks = [
   {
     name: "Hit",
     color: "border-hit shadow-hit/60",
-    meaning: "The right note, struck while the line is on the circle.",
+    meaning: "The right note, on the beat.",
   },
   {
     name: "Early or late",
     color: "border-gold shadow-gold/60",
-    meaning: "The right note, a little ahead of the beat or behind it.",
+    meaning: "The right note, a little off the beat.",
   },
   {
     name: "Miss",
@@ -23,7 +23,7 @@ const marks = [
 
 export function ScoringSection() {
   return (
-    <section id="scoring" className="scroll-mt-24 pt-16 pb-24 sm:pt-20 sm:pb-32">
+    <section id="scoring" className="scroll-mt-24 py-24 sm:py-32">
       <div className="mx-auto grid w-full max-w-6xl items-center gap-14 px-6 lg:grid-cols-[1.1fr_1fr]">
         <Reveal>
           <div className="overflow-hidden rounded-3xl border border-line shadow-[0_40px_100px_rgba(0,0,0,0.6)]">
@@ -37,12 +37,9 @@ export function ScoringSection() {
           </div>
         </Reveal>
         <Reveal delayMs={120}>
-          <SectionHeading
-            eyebrow="Scoring"
-            title="Every note gets a verdict."
-          >
-            Pitch and timing are judged together, the instant the string is
-            plucked. You know how a note went before the next one arrives.
+          <SectionHeading eyebrow="Note detection" title="It hears every note you play.">
+            Pitch and timing are judged the instant you pluck, along with
+            hammer-ons, slides, bends, and vibrato.
           </SectionHeading>
           <ul className="mt-9 space-y-5">
             {marks.map((mark) => (
@@ -59,10 +56,6 @@ export function ScoringSection() {
             ))}
           </ul>
           <TimingGauge />
-          <p className="mt-6 text-sm leading-6 text-quiet">
-            A hammer-on, a slide, a bend, and vibrato are drawn on the note,
-            and each gets its own tick when the app hears it.
-          </p>
         </Reveal>
       </div>
     </section>
@@ -81,8 +74,7 @@ function TimingGauge() {
         <span className="absolute top-1/2 left-1/2 size-3 -translate-1/2 animate-gauge rounded-full bg-hit shadow-[0_0_10px] shadow-hit motion-reduce:animate-none" />
       </div>
       <p className="mt-4 text-sm leading-6 text-soft">
-        The gauge shows how many milliseconds ahead or behind you were, so
-        &ldquo;late&rdquo; comes with a number.
+        &ldquo;Late&rdquo; comes with a number, in milliseconds.
       </p>
     </div>
   );

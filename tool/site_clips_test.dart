@@ -32,7 +32,6 @@ import 'package:riffster/music/chord_lane.dart';
 import 'package:riffster/music/practice_run.dart';
 import 'package:riffster/theme/neck_theme.dart';
 import 'package:riffster/theme/riffster_theme.dart';
-import 'package:riffster/widgets/chord_palette.dart';
 import 'package:riffster/widgets/practice/transport_dock.dart';
 import 'package:riffster/widgets/shell/app_area.dart';
 import 'package:riffster/widgets/stage/stage_metrics.dart';
@@ -367,7 +366,11 @@ Future<void> _openApp(
 }
 
 void main() {
+  // The clips are split between the two instruments: the whole app
+  // and the close view are a bass, the three boards and the chord
+  // changes are a guitar.
   final bass = warmUpFor(Instrument.bass);
+  final guitar = warmUpFor(Instrument.guitar);
 
   testWidgets(
     'the whole app, one good run',
@@ -444,7 +447,7 @@ void main() {
         await _filmStage(
           tester,
           'neck-${neck.name.toLowerCase()}',
-          song: bass,
+          song: guitar,
           neck: neck,
           playing: _goodTake,
           scale: 1.5,
@@ -475,32 +478,6 @@ void main() {
         scale: 1.5,
         // The lane counts in slowly. Half of it is enough to watch.
         skipCountMs: 2000,
-      );
-    },
-    variant: _onWindows,
-    timeout: _filming,
-  );
-
-  testWidgets(
-    'the first row of the chord book, as a still',
-    (tester) async {
-      await tester.runAsync(loadAppFonts);
-      await _openApp(tester, Instrument.guitar, area: AppArea.build);
-      final book = tester.getRect(find.byType(ChordPalette));
-      // The whole width of the book, and as tall as its first card.
-      final firstCard = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(ChordPalette),
-              matching: find.byType(Draggable<LaneDrag>),
-            )
-            .first,
-      );
-      await _saveStill(
-        tester,
-        'chord-book-row',
-        crop: Rect.fromLTRB(book.left, book.top, book.right, firstCard.bottom),
-        scale: 2,
       );
     },
     variant: _onWindows,

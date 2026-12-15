@@ -1,27 +1,65 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
+type PluckedString = {
+  name: string;
+  thickness: number;
+  swingsPerSecond: number;
+  ringSeconds: number;
+  /** A wound string has wire wrapped around it. The thin ones are bare. */
+  wound: boolean;
+};
+
 /**
- * The four strings, top to bottom as the app draws them. A low string is
- * thicker, swings slower, and rings longer, as on a real bass. The swing
- * speeds are far below the real ones (the low E is 41 times a second),
- * slow enough for an eye to follow.
+ * Each instrument's strings, top to bottom as the app draws them. A low
+ * string is thicker, swings slower, and rings longer, as on the real
+ * thing. The swing speeds are far below the real ones (a bass's low E is
+ * 41 times a second), slow enough for an eye to follow.
  */
-const strings = [
-  { name: "G", thickness: 3.2, swingsPerSecond: 13, ringSeconds: 1.1 },
-  { name: "D", thickness: 4.4, swingsPerSecond: 11, ringSeconds: 1.4 },
-  { name: "A", thickness: 5.6, swingsPerSecond: 9.5, ringSeconds: 1.7 },
-  { name: "E", thickness: 6.8, swingsPerSecond: 8, ringSeconds: 2.1 },
-];
+const instruments = {
+  guitar: {
+    label: "Guitar",
+    describes: "Six guitar strings",
+    strings: [
+      { name: "e", thickness: 1.6, swingsPerSecond: 19, ringSeconds: 0.8, wound: false },
+      { name: "B", thickness: 2, swingsPerSecond: 17, ringSeconds: 0.9, wound: false },
+      { name: "G", thickness: 2.5, swingsPerSecond: 15, ringSeconds: 1, wound: false },
+      { name: "D", thickness: 3.2, swingsPerSecond: 13, ringSeconds: 1.2, wound: true },
+      { name: "A", thickness: 4, swingsPerSecond: 11.5, ringSeconds: 1.4, wound: true },
+      { name: "E", thickness: 4.8, swingsPerSecond: 10, ringSeconds: 1.7, wound: true },
+    ],
+  },
+  bass: {
+    label: "Bass",
+    describes: "Four bass strings",
+    strings: [
+      { name: "G", thickness: 3.2, swingsPerSecond: 13, ringSeconds: 1.1, wound: true },
+      { name: "D", thickness: 4.4, swingsPerSecond: 11, ringSeconds: 1.4, wound: true },
+      { name: "A", thickness: 5.6, swingsPerSecond: 9.5, ringSeconds: 1.7, wound: true },
+      { name: "E", thickness: 6.8, swingsPerSecond: 8, ringSeconds: 2.1, wound: true },
+    ],
+  },
+} satisfies Record<string, { label: string; describes: string; strings: PluckedString[] }>;
 
-/** Where string number `index` sits, as a share of the board's height. */
-const stringHeight = (index: number) => (index + 1) / (strings.length + 1);
+type InstrumentName = keyof typeof instruments;
+const instrumentNames = Object.keys(instruments) as InstrumentName[];
 
-/** The order the strings pluck themselves in while nobody is touching them. */
-const idlePattern = [3, 2, 1, 0, 1, 2];
+/** Where string number `index` of `count` sits, as a share of the board's height. */
+const stringHeight = (index: number, count: number) => (index + 1) / (count + 1);
+
+/**
+ * The order the strings pluck themselves in while nobody is touching
+ * them: from the lowest string up to the highest and back, as 3 2 1 0 1 2
+ * on four strings.
+ */
+const idleStringAt = (step: number, count: number) => {
+  const there = count - 1;
+  const place = step % (there * 2);
+  return place <= there ? there - place : place - there;
+};
 const idleEveryMs = 1500;
 
 /** Below this many pixels of swing, a string is drawn as still. */
@@ -30,7 +68,8 @@ const stillBelow = 0.2;
 type Pluck = { atMs: number; reach: number };
 
 /**
- * A bass neck whose strings can be plucked by running the pointer across them.
+ * A guitar or bass neck, with a switch between the two, whose strings can
+ * be plucked by running the pointer across them.
  *
  * Nothing here is stored per frame. A pluck is two numbers: when it happened
  * and how far the string was pulled. Each frame works the shape out from
@@ -39,11 +78,16 @@ type Pluck = { atMs: number; reach: number };
 export function PluckStrings() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reducedMotion = useReducedMotion();
+  const [instrument, setInstrument] = useState<InstrumentName>("guitar");
+  const { strings, describes } = instruments[instrument];
 
+  // Runs again when the instrument changes, so the board is set up
+  // afresh for the new set of strings.
   useEffect(() => {
     const element = canvas.current;
     const pen = element?.getContext("2d");
     if (!element || !pen) return;
+    const heightOf = (index: number) => stringHeight(index, strings.length);
 
     const plucks: Pluck[] = strings.map(() => ({ atMs: 0, reach: 0 }));
     let width = 0;
@@ -74,7 +118,7 @@ export function PluckStrings() {
       pen.clearRect(0, 0, width, height);
       let moving = false;
       strings.forEach((string, index) => {
-        const y = height * stringHeight(index);
+        const y = height * heightOf(index);
         const swing = swingOf(index, nowMs);
         const still = Math.abs(swing) < stillBelow;
         const ageSeconds = (nowMs - plucks[index].atMs) / 1000;
@@ -102,11 +146,13 @@ export function PluckStrings() {
         trace(y, bow);
         pen.strokeStyle = "#a8a299";
         pen.stroke();
-        // Dark dashes over the top read as the wire wound around a bass string.
-        pen.setLineDash([1.5, 2]);
-        pen.strokeStyle = "rgb(0 0 0 / 0.3)";
-        pen.stroke();
-        pen.setLineDash([]);
+        if (string.wound) {
+          // Dark dashes over the top read as the wire wound around it.
+          pen.setLineDash([1.5, 2]);
+          pen.strokeStyle = "rgb(0 0 0 / 0.3)";
+          pen.stroke();
+          pen.setLineDash([]);
+        }
         // The line of light along its upper edge.
         trace(y - string.thickness * 0.22, bow);
         pen.lineWidth = string.thickness * 0.3;
@@ -150,7 +196,7 @@ export function PluckStrings() {
       lastPointerY = y;
       if (previousY === null) return;
       strings.forEach((_, index) => {
-        const stringY = height * stringHeight(index);
+        const stringY = height * heightOf(index);
         // The pointer was on one side of the string and is now on the
         // other: it went across. Multiplying the two distances gives a
         // negative number only when their signs differ.
@@ -182,7 +228,7 @@ export function PluckStrings() {
     // Left alone, the neck plays itself quietly, so it reads as playable.
     const idle = setInterval(() => {
       if (!onScreen || lastPointerY !== null) return;
-      pluck(idlePattern[idleStep % idlePattern.length], 9);
+      pluck(idleStringAt(idleStep, strings.length), 9);
       idleStep++;
     }, idleEveryMs);
 
@@ -195,26 +241,41 @@ export function PluckStrings() {
       element.removeEventListener("pointerleave", onPointerLeave);
       element.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [reducedMotion]);
+  }, [strings, reducedMotion]);
 
   return (
-    <div className="board-ebony relative h-72 overflow-hidden border-y border-black/60 shadow-[inset_0_24px_40px_rgba(0,0,0,0.45),inset_0_-24px_40px_rgba(0,0,0,0.45)] sm:h-80">
-      <div aria-hidden className="nut-bone absolute inset-y-0 left-0 z-10 w-12 sm:w-16">
-        {strings.map((string, index) => (
-          <span
-            key={string.name}
-            className="absolute left-1/2 -translate-1/2 text-sm font-semibold text-ink/80"
-            style={{ top: `${stringHeight(index) * 100}%` }}
+    <div>
+      <div className="mb-8 flex items-center justify-center gap-3">
+        {instrumentNames.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={name === instrument}
+            onClick={() => setInstrument(name)}
+            className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-transparent px-5 text-sm font-medium text-quiet transition-colors hover:text-cream aria-pressed:border-gold aria-pressed:bg-panel-lit aria-pressed:text-cream"
           >
-            {string.name}
-          </span>
+            {instruments[name].label}
+          </button>
         ))}
       </div>
-      <canvas
-        ref={canvas}
-        aria-label="Four bass strings. Move across them to pluck them."
-        className="absolute inset-y-0 right-0 left-12 h-full w-[calc(100%-3rem)] cursor-crosshair sm:left-16 sm:w-[calc(100%-4rem)]"
-      />
+      <div className="board-ebony relative h-72 overflow-hidden border-y border-black/60 shadow-[inset_0_24px_40px_rgba(0,0,0,0.45),inset_0_-24px_40px_rgba(0,0,0,0.45)] sm:h-80">
+        <div aria-hidden className="nut-bone absolute inset-y-0 left-0 z-10 w-12 sm:w-16">
+          {strings.map((string, index) => (
+            <span
+              key={string.name}
+              className="absolute left-1/2 -translate-1/2 text-sm font-semibold text-ink/80"
+              style={{ top: `${stringHeight(index, strings.length) * 100}%` }}
+            >
+              {string.name}
+            </span>
+          ))}
+        </div>
+        <canvas
+          ref={canvas}
+          aria-label={`${describes}. Move across them to pluck them.`}
+          className="absolute inset-y-0 right-0 left-12 h-full w-[calc(100%-3rem)] cursor-crosshair sm:left-16 sm:w-[calc(100%-4rem)]"
+        />
+      </div>
     </div>
   );
 }

@@ -1,5 +1,18 @@
 # Changes
 
+## 2026-12-14 — The website, shorter, with guitar and bass side by side
+
+The owner's notes on the full page: too long, too wordy, and it read as bass first. Both instruments are equals. The page went from ten sections to seven, in the order asked for, and kept its look and its motion. At the same window width it is 6,900 pixels tall where it was 10,694, and about 600 words where it was about 1,320.
+
+- **The order now.** Hero (guitar and bass, Windows now, iPhone and Android next). Instruments. Note detection. Songs (import, build, AI, and the file types). Practice. The three woods. Download.
+- **Instruments, where "Bass first" was.** The neck you can pluck has a Guitar and Bass switch and opens on guitar. The strings are now a list per instrument in `pluck-strings.tsx`, and the idle plucking works its order out from how many strings there are, so a third instrument would be one more entry.
+- **Songs is one section where there were three.** Songs, Build, and Create are three cards: bring the songs you love, build one by hand, have the AI write one. Each has a picture of the real app. Under them a row names what Open reads: Guitar Pro (.gp .gp3 .gp4 .gp5 .gpx), MusicXML (.musicxml .mxl), and a text tab pasted in or as .txt.
+- **Practice leads with its pages**, then three tools (slow it down, loop the hard bar, a band behind you) and the keys. The count-in, cable delay, and end-of-run cards came off the page. The app still does all three.
+- **The clips are split evenly.** The three wood clips were filmed again on the guitar warm-up. The app clip at the top and the close view are a bass. The woods and the chord changes are a guitar.
+- **Not on the page: PDF tabs.** The owner asked for it to be mentioned. The app does not read a PDF, so the page does not say it does. It is in `TODOS.md` as a feature to decide on.
+- **Removed.** `bass-section.tsx`, `build-section.tsx`, `create-section.tsx`, `platforms-section.tsx`, `feature-points.tsx`, `app-still.tsx`, and the chord-book still with the part of the film tool that made it. The platforms section's content is now one line in the hero and one by the download button.
+- **Checked.** `npx tsc --noEmit`, `npm run lint`, `npm run build`, and `node tool/check_generate.mjs` in `riffster-site`. `dart analyze tool` clean. The built page was opened in a browser at desktop and phone width, and the Guitar and Bass switch was pressed.
+
 ## 2026-12-14 — The website is the full page again
 
 The homepage had been a short "still in development" note since 12 November, with the full page kept at `/preview`. The full page is the homepage now, rewritten for what the app does.

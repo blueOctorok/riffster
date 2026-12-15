@@ -1,10 +1,7 @@
-import { BassSection } from "@/components/bass-section";
-import { BuildSection } from "@/components/build-section";
-import { CreateSection } from "@/components/create-section";
 import { DownloadSection } from "@/components/download-section";
 import { Hero } from "@/components/hero";
+import { InstrumentsSection } from "@/components/instruments-section";
 import { NecksSection } from "@/components/necks-section";
-import { PlatformsSection } from "@/components/platforms-section";
 import { PracticeSection } from "@/components/practice-section";
 import { ScoringSection } from "@/components/scoring-section";
 import { SiteFooter } from "@/components/site-footer";
@@ -18,14 +15,11 @@ export function LandingPage() {
       <SiteHeader />
       <main>
         <Hero />
+        <InstrumentsSection />
         <ScoringSection />
-        <BassSection />
         <SongsSection />
         <PracticeSection />
-        <BuildSection />
-        <CreateSection />
         <NecksSection />
-        <PlatformsSection />
         <DownloadSection />
       </main>
       <SiteFooter />

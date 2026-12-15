@@ -19,9 +19,7 @@ export function Hero() {
             Out now for Windows
           </span>
           <span className="hidden text-faint sm:inline">·</span>
-          <a href="#platforms" className="text-quiet hover:text-cream">
-            iPhone and Android on the way
-          </a>
+          <span className="text-quiet">iPhone and Android next</span>
         </p>
         <h1 className="mt-8 animate-rise font-serif text-5xl leading-[0.95] text-cream [animation-delay:90ms] sm:text-8xl">
           Play the line.
@@ -30,11 +28,9 @@ export function Hero() {
           </span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl animate-rise text-lg leading-8 text-pretty text-soft [animation-delay:180ms] sm:text-xl sm:leading-9">
-          Riffster is a practice app for a real bass or guitar. Notes slide
-          along the neck toward a gold line, you play them on your own
-          instrument, and each one is marked the moment it lands. Play the
-          songs it comes with, open your own tabs, build a song by hand, or
-          have the AI write one.
+          Riffster is a practice app for guitar and bass. Plug in your own
+          instrument, play the notes as they reach the gold line, and each
+          one is marked the moment it lands.
         </p>
         <div className="mt-10 flex animate-rise flex-wrap items-center justify-center gap-4 [animation-delay:270ms]">
           <DownloadButton />
