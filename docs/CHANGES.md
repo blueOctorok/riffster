@@ -149,6 +149,13 @@ Create's row under "With the open song" now has six buttons: Continue, Easier, H
 - **Tests.** Ten more. The song in them is "Made Up Song" by "The Nobodies" and every reply is canned. No real song is named anywhere in the repo.
 - **Not checked by me, and this is the big one.** I cannot make a real generation, so I do not know how well Sonnet writes a whole song from its name. The plan's test is the owner's: one song he knows well, as a bass version, judged by ear on the bass. If it is not close, change `WHOLE_SONG.model` to Opus and try the same song. If neither is close, the By name chip comes off the form and the rest of Create stays.
 
+### Shipped
+
+- The source was pushed to `main`, which deploys the site with the generate route.
+- The Windows zip was rebuilt from a release build and packed with Python: 14 December 2026, 18 MB, 58 files. It is the first download with bass, and with everything above. The release build was started once and opened its window.
+- Checked before the push: `dart analyze` clean, 407 tests passing, and in `riffster-site` `npx tsc --noEmit`, `npm run lint`, `npm run build`, and `node tool/check_generate.mjs` (20 requests).
+- Not checked: the live route. Nothing was sent to `riffster.xyz/api/generate`. It answers "Create is not set up on the site yet" until the three Vercel settings are in.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.
