@@ -46,6 +46,14 @@ One test described a rule this changes and was rewritten: `a bass still gets its
 
 Not checked: a MusicXML file opened in the app itself, and a file exported from a real notation program. The reader was run under Node, which is the same alphaTab file the app's hidden page loads.
 
+### Bass is bass, guitar is guitar
+
+- **The rule.** A song belongs to one instrument. It is listed, opened, edited, and scored only while that instrument is in hand.
+- **One place holds it.** Every door already sorted by instrument: the part picker, the text tab reader, the Library, Build. `notForThisInstrument` in `lib/music/instrument_rule.dart` is the same rule as one function, and the shell asks it in `_openSong` and before Edit. A song for the other instrument is not put on the stage, and a line says which instrument to switch to. A door added later goes through `_openSong` and cannot forget.
+- **Create said "guitar" on bass.** The prompt now names the instrument in hand, its string count, and its lowest and highest note (`neckLine` in `lib/music/create_riff.dart`). The range is the one the neck placer uses, so a reply that follows the line is a reply the checker keeps.
+- **Kept on purpose.** On bass, a guitar or vocal part from a file can still be chosen as a melody moved onto the bass. It is saved as a bass song and never shows on guitar.
+- **Tests.** `test/instrument_rule_test.dart` runs each door both ways: a file, Create, the Library, Build, and a melody on bass. The text tab door is in `test/text_tab_test.dart`, and a MusicXML part with no tab is in `test/musicxml_test.dart`.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.

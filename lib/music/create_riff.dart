@@ -1,3 +1,4 @@
+import '../audio/pitch.dart';
 import '../models/band_chart.dart';
 import '../models/instrument.dart';
 import '../models/tab_note.dart';
@@ -44,8 +45,21 @@ class CreateAsk {
   final String words;
 }
 
-/// The words sent to Claude. They forbid copying a song by name.
-String createPrompt(CreateAsk ask) {
+/// The line of a prompt that says which neck the notes have to fit.
+///
+/// The range is the one [placeOnNeck] can place, so a reply that
+/// follows this line is a reply the checker keeps.
+String neckLine(Instrument instrument) {
+  final range = placedRange(instrument);
+  final name = instrument.label.toLowerCase();
+  return 'It is for a ${instrument.stringCount}-string $name in standard '
+      'tuning. Every note is from ${pitchName(range.lowest)} up to '
+      '${pitchName(range.highest)}, and nothing outside that.';
+}
+
+/// The words sent to Claude, for the instrument in hand. They forbid
+/// copying a song by name.
+String createPrompt(CreateAsk ask, {required Instrument instrument}) {
   final wanted = ask.techniques.isEmpty
       ? 'no particular technique'
       : ask.techniques.map((kind) => kind.title).join(', ');
@@ -53,7 +67,8 @@ String createPrompt(CreateAsk ask) {
       ? 'No extra description.'
       : ask.words.trim();
   return '''
-Write an original guitar ${ask.kind.name} in ${ask.keyName}.
+Write an original ${instrument.label.toLowerCase()} ${ask.kind.name} in ${ask.keyName}.
+${neckLine(instrument)}
 Tempo ${ask.tempoBpm}. ${ask.level.label} level. ${ask.bars} bars of 4 beats.
 Feel: ${ask.feel.name}. Feature: $wanted.
 The player said: $words
@@ -147,7 +162,7 @@ Future<CheckedRiff> askForRiff({
   required CreateAsk ask,
   required Instrument instrument,
 }) async {
-  final prompt = createPrompt(ask);
+  final prompt = createPrompt(ask, instrument: instrument);
   final first = checkCreateReply(
     await send(prompt),
     instrument: instrument,

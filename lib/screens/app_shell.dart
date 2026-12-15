@@ -24,6 +24,7 @@ import '../music/band.dart';
 import '../music/chord_lane.dart';
 import '../music/drill_line.dart';
 import '../music/find_note.dart';
+import '../music/instrument_rule.dart';
 import '../music/lane_draft.dart';
 import '../music/scale_line.dart';
 import '../music/song_level.dart';
@@ -525,7 +526,32 @@ class _AppShellState extends State<AppShell>
     _ear.instrument = _run.song.instrument;
   }
 
-  /// Asks for a tab file: Guitar Pro, or a tab saved as text.
+  /// True when [song] is for the instrument in hand. When it is not, a
+  /// line says which instrument it is for.
+  ///
+  /// Each door a song comes through already sorts by instrument. This
+  /// is the one place all of them pass, so the rule is kept here too.
+  bool _isForThisInstrument(TabSong song) {
+    final problem = notForThisInstrument(
+      song,
+      playing: _songRun.song.instrument,
+    );
+    if (problem == null) return true;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(problem)));
+    return false;
+  }
+
+  /// Puts a song that came from outside the stage on it: a file, a
+  /// pasted tab, the Library, Create. False when it is for the other
+  /// instrument, and then nothing changes.
+  bool _openSong(TabSong song) {
+    if (!_isForThisInstrument(song)) return false;
+    _loadSong(song);
+    return true;
+  }
+
+  /// Asks for a tab file: Guitar Pro, MusicXML, or a tab saved as text.
   Future<void> _open() {
     return _openFrom(
       () => openTabFile(context, _reader, playing: _songRun.song.instrument),
@@ -546,10 +572,9 @@ class _AppShellState extends State<AppShell>
     setState(() => _opening = true);
     try {
       final song = await ask();
-      if (mounted && song != null) {
+      if (mounted && song != null && _openSong(song)) {
         // Kept from here on, so it opens again without the file.
         unawaited(_library.save(song));
-        _loadSong(song);
         _go(AppArea.songs);
       }
     } catch (error) {
@@ -644,6 +669,7 @@ class _AppShellState extends State<AppShell>
   /// Opens one of the player's own songs in Build. [lane] is the song
   /// as lane pieces.
   void _editInBuild(TabSong song, List<LanePiece> lane) {
+    if (!_isForThisInstrument(song)) return;
     _draft.open(song, lane);
     // It is in the Library exactly as it stands.
     _savedLane = _draft.song;
@@ -736,8 +762,7 @@ class _AppShellState extends State<AppShell>
                               instrument: _songRun.song.instrument,
                               send: askClaude,
                               onSong: (song) {
-                                _loadSong(song);
-                                _go(AppArea.songs);
+                                if (_openSong(song)) _go(AppArea.songs);
                               },
                             ),
                             _ => _stagePage(),
@@ -818,8 +843,7 @@ class _AppShellState extends State<AppShell>
       library: _library,
       instrument: _songRun.song.instrument,
       onOpen: (item) {
-        _loadSong(item.song);
-        _go(AppArea.songs);
+        if (_openSong(item.song)) _go(AppArea.songs);
       },
       onRemove: (item) => setState(() => unawaited(_library.remove(item))),
       onEdit: _editInBuild,

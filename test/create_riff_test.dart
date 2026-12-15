@@ -18,6 +18,7 @@ void main() {
         techniques: {},
         words: 'something with room',
       ),
+      instrument: Instrument.guitar,
     );
     expect(prompt, contains('Never copy a named song'));
     expect(prompt, contains('melody'));
