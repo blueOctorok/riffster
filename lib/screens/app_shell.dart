@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../account/account.dart';
+import '../account/song_sync.dart';
 import '../create/claude_create.dart';
 import '../audio/band_player.dart';
 import '../audio/clip_recorder.dart';
@@ -75,11 +76,15 @@ class AppShell extends StatefulWidget {
     required this.store,
     required this.library,
     required this.account,
+    required this.sync,
   });
 
   final SettingsStore store;
   final LibraryStore library;
   final Account account;
+
+  /// Keeps [library] and [account]'s copy of the songs in step.
+  final SongSync sync;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -238,6 +243,9 @@ class _AppShellState extends State<AppShell>
       run.addListener(_syncBand);
     }
     widget.account.addListener(_onAccount);
+    // Whoever was signed in last time is signed in already, so their
+    // songs are fetched as the app opens.
+    unawaited(_syncSongs());
     // Widget tests must not open the microphone or the speaker.
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
     // A recording that will not load leaves the band silent. The stage
@@ -266,9 +274,38 @@ class _AppShellState extends State<AppShell>
     });
   }
 
-  /// Someone signed in or out. The rail shows who.
+  /// Someone signed in or out. The rail shows who, and a login brings
+  /// its songs with it.
   void _onAccount() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    unawaited(_syncSongs());
+  }
+
+  /// Sends the account what it has not seen and fetches what this
+  /// machine lacks. Nothing waits on it. When a song arrives, the
+  /// Library is drawn again with it in.
+  Future<void> _syncSongs() async {
+    final arrived = await widget.sync.run();
+    if (arrived && mounted) setState(() {});
+  }
+
+  /// Keeps [song] in the Library, and with the account when someone is
+  /// signed in.
+  void _keep(TabSong song) {
+    unawaited(_library.save(song));
+    unawaited(_syncSongs());
+  }
+
+  /// Takes [item] out of the Library. Signed in, it leaves the account
+  /// too. Signed out, the account is not told, and the song comes back
+  /// with the next sign-in.
+  void _remove(LibraryItem item) {
+    final signedOut = widget.account.email == null;
+    setState(() {
+      unawaited(_library.remove(item, keepOnAccount: signedOut));
+    });
+    unawaited(_syncSongs());
   }
 
   @override
@@ -597,7 +634,7 @@ class _AppShellState extends State<AppShell>
       final song = await ask();
       if (mounted && song != null && _openSong(song)) {
         // Kept from here on, so it opens again without the file.
-        unawaited(_library.save(song));
+        _keep(song);
         _go(AppArea.songs);
       }
     } catch (error) {
@@ -689,7 +726,7 @@ class _AppShellState extends State<AppShell>
   /// Saving again under the same name replaces it.
   void _saveLane() {
     final song = _draft.song;
-    unawaited(_library.save(song));
+    _keep(song);
     setState(() => _savedLane = song);
   }
 
@@ -874,7 +911,7 @@ class _AppShellState extends State<AppShell>
       onOpen: (item) {
         if (_openSong(item.song)) _go(AppArea.songs);
       },
-      onRemove: (item) => setState(() => unawaited(_library.remove(item))),
+      onRemove: _remove,
       onEdit: _editInBuild,
     );
   }

@@ -232,11 +232,15 @@ void main() {
     expect(second.bestScores(builtInSongs.first.id), [
       (speedPercent: 100, onTimePercent: 50),
     ]);
-    // One file per song, and one for the scores.
+    // One file per song, one for the scores, and one for the outbox:
+    // what the account has not been told. The removed song's file is
+    // gone, and its id waits in the outbox to be taken off the account.
     expect(
       folder.listSync().map((file) => file.uri.pathSegments.last).toSet(),
-      {'$id.json', 'scores.json'},
+      {'$id.json', 'scores.json', 'pending.json'},
     );
+    expect(second.outbox.keys, {id, libraryIdOf(_song('Gone soon'))});
+    expect(second.outbox[libraryIdOf(_song('Gone soon'))], isNull);
   });
 
   test('a damaged file is skipped and the rest still open', () async {

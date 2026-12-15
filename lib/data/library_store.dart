@@ -50,6 +50,11 @@ class LibraryStore {
   /// is 96% on time at 70% speed.
   final _best = <String, Map<int, int>>{};
 
+  /// The ids saved or removed since the account last heard. It is on
+  /// disk as `pending.json`, so a change made with no network is still
+  /// sent after the app has been closed and opened.
+  final _outbox = <String>{};
+
   /// The player's own songs by title, then the ones that came with the
   /// app.
   List<LibraryItem> get items {
@@ -66,19 +71,69 @@ class LibraryStore {
 
   /// Keeps [song], in place of any song with the same title on the same
   /// instrument.
-  Future<void> save(TabSong song) {
+  Future<void> save(TabSong song) async {
     final item = LibraryItem(song: song, source: SongSource.yours);
     _yours[item.id] = item;
-    return _write('${item.id}.json', songToJson(song));
+    _outbox.add(item.id);
+    await (_write('${item.id}.json', songToJson(song)), _writeOutbox()).wait;
   }
 
   /// Takes one of the player's own songs out, with its scores.
-  Future<void> remove(LibraryItem item) async {
+  ///
+  /// With [keepOnAccount] the account is not told, so its copy comes
+  /// back the next time the songs are fetched. That is what removing
+  /// a song while signed out does.
+  Future<void> remove(LibraryItem item, {bool keepOnAccount = false}) async {
     if (_yours.remove(item.id) == null) return;
     for (final level in SongLevel.values) {
       _best.remove(_scoreKey(item.id, level));
     }
-    await (_delete('${item.id}.json'), _writeScores()).wait;
+    // An id in the outbox with no song on the machine reads as "take
+    // this off the account". Keeping the account's copy means the id
+    // must not be left in there.
+    if (keepOnAccount) {
+      _outbox.remove(item.id);
+    } else {
+      _outbox.add(item.id);
+    }
+    await (_delete('${item.id}.json'), _writeScores(), _writeOutbox()).wait;
+  }
+
+  /// What the account has not seen yet: each id, with the song to send
+  /// or null for one that was removed.
+  Map<String, TabSong?> get outbox {
+    return {for (final id in _outbox) id: _yours[id]?.song};
+  }
+
+  /// The account now has [id] as [song], or no longer has it when
+  /// [song] is null.
+  Future<void> markSent(String id, TabSong? song) async {
+    // Saved again while that one was on its way. The newer one still
+    // has to go, so the id stays.
+    if (!identical(_yours[id]?.song, song)) return;
+    _outbox.remove(id);
+    await _writeOutbox();
+  }
+
+  /// The ones of [accountIds] this machine should fetch: not here, and
+  /// not waiting to be taken off the account.
+  List<String> missing(Iterable<String> accountIds) {
+    return [
+      for (final id in accountIds)
+        if (!_yours.containsKey(id) && !_outbox.contains(id)) id,
+    ];
+  }
+
+  /// Keeps a song that came down from the account. It is not put in
+  /// the outbox, because the account is where it came from. False when
+  /// [body] is not a song.
+  Future<bool> keepFromAccount(Object? body) async {
+    final song = songFromJson(body);
+    if (song == null) return false;
+    final item = LibraryItem(song: song, source: SongSource.yours);
+    _yours[item.id] = item;
+    await _write('${item.id}.json', songToJson(song));
+    return true;
   }
 
   /// The best score at each speed [id] has been played at, fastest
@@ -132,8 +187,13 @@ class LibraryStore {
     await for (final file in folder.list()) {
       if (file is! File || !file.path.endsWith('.json')) continue;
       final json = await _decoded(file);
-      if (file.uri.pathSegments.last == _scoresFile) {
+      final name = file.uri.pathSegments.last;
+      if (name == _scoresFile) {
         _readScores(json);
+        continue;
+      }
+      if (name == _outboxFile) {
+        if (json is List) _outbox.addAll(json.whereType<String>());
         continue;
       }
       final song = songFromJson(json);
@@ -166,6 +226,8 @@ class LibraryStore {
     });
   }
 
+  Future<void> _writeOutbox() => _write(_outboxFile, _outbox.toList());
+
   /// The worst a failed write can cost is the last song or score, and
   /// the copy in memory is right until the app closes.
   Future<void> _write(String name, Object json) async {
@@ -192,6 +254,7 @@ class LibraryStore {
 }
 
 const _scoresFile = 'scores.json';
+const _outboxFile = 'pending.json';
 
 /// Hard keeps the plain id, so a score file from before levels still
 /// belongs to the hard song.

@@ -73,6 +73,18 @@ Noticed and not changed: on the Techniques page, Doubles and Power put the same 
 - **Tests.** `test/supabase_account_test.dart` runs the real login code against a stand-in server inside the test: a code signs in, a second launch on the same file is signed in with the same token and asks the server nothing, signing out forgets, a wrong code is refused in plain words, and a damaged file is a first launch. `test/account_dialog_test.dart` is the chip and the dialog.
 - **Not checked by me.** A real code from a real email. The owner signs in, closes the app, opens it, and is still signed in. That is first on the test list.
 
+### Songs follow the login
+
+- **A table in the Riffster Supabase project.** `supabase/migrations/0001_songs.sql` makes `songs`: the user, the app's id for the song, and the same JSON the app writes to its library folder. Row security is on with one rule: a login reads and writes only rows that carry its own id. It was applied to the Riffster project and to nothing else. I read the rule back from the database, and tried a write under another user's id and a write with no login. Both were refused, and the trial stored nothing.
+- **The machine is still where songs are played from.** Saving never waits on the network. `LibraryStore` keeps an outbox, `pending.json`: the ids saved or removed that the account has not seen. An id with a song is "send this", and an id with no song is "take this off the account".
+- **`SongSync` (`lib/account/song_sync.dart`).** It sends the outbox, then fetches any song the account has and the machine lacks. It runs when the app opens, when someone signs in, and after each save or remove. Signed out it does nothing. A send that fails stays in the outbox, and one song the server refuses does not hold up the rest.
+- **Removing a song.** Signed in, it leaves the account too. Signed out, the account is not told, so the song comes back at the next sign-in. That is the choice the plan made.
+- **Both instruments' songs travel.** Each still shows only on its own side. The Library already filters by the instrument in hand, and a test signs in on each instrument to hold it to that.
+- **Two things worth knowing in the code.** Runs go one at a time by chaining each onto the one before (`_last = _last.then(...)`), which is a queue in one line. And a song saved again while its older self is being sent is not marked sent: `markSent` checks the song is still the very one that went up.
+- **Tests.** `test/song_sync_test.dart`, 16 of them, against an account that is a map in memory. `test/supabase_account_test.dart` gained one that runs the real table code against a stand-in server and checks each request carries the login.
+- **A test rewritten.** `songs and scores are still there when the app opens again` in `test/library_store_test.dart` listed the files in the library folder as the song and `scores.json`. The folder now also holds `pending.json`, so the list has three names, and the test also checks what the outbox says.
+- **Not checked by me.** A real sign-in sending a real song. The owner's last test is the one that proves it: delete the library folder, sign in, and see the songs come back.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.

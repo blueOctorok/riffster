@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:riffster/account/account.dart';
+import 'package:riffster/account/song_sync.dart';
 import 'package:riffster/account/supabase_account.dart';
 import 'package:supabase/supabase.dart';
 
@@ -39,21 +40,28 @@ final _session = {
 };
 
 /// The sign-in server, as far as these tests need one. [asked] is
-/// every path that was requested, in order.
-SupabaseClient _server(List<String> asked) {
-  Response json(int status, Object body) {
-    return Response(
-      jsonEncode(body),
-      status,
-      headers: {'content-type': 'application/json'},
-    );
-  }
-
+/// every path that was requested, in order. [songs] answers a request
+/// to the songs table, for the test that has one.
+SupabaseClient _server(
+  List<String> asked, {
+  Object? Function(Request request)? songs,
+}) {
   return SupabaseClient(
     'https://stand-in.test',
     'not-a-real-key',
     authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
     httpClient: MockClient((request) async {
+      Response json(int status, Object body) {
+        return Response(
+          jsonEncode(body),
+          status,
+          headers: {'content-type': 'application/json'},
+          // The database half of the package reads the request back
+          // off the reply.
+          request: request,
+        );
+      }
+
       asked.add(request.url.path);
       final body = request.body.isEmpty
           ? const <String, Object?>{}
@@ -70,6 +78,7 @@ SupabaseClient _server(List<String> asked) {
           'msg': 'Token has expired or is invalid',
         }),
         '/auth/v1/logout' => Response('', 204),
+        '/rest/v1/songs' when songs != null => json(200, songs(request) ?? []),
         _ => json(404, {'msg': 'No such page'}),
       };
     }),
@@ -155,6 +164,67 @@ void main() {
       expect(file.existsSync(), isFalse);
     },
   );
+
+  test('songs go to and from the table as whoever is signed in', () async {
+    final requests = <Request>[];
+    final account = SupabaseAccount(
+      sessionFile: file,
+      client: _server(
+        [],
+        songs: (request) {
+          requests.add(request);
+          final query = request.url.queryParameters;
+          if (request.method != 'GET') return null;
+          return query['select'] == 'song_id'
+              ? [
+                  {'song_id': 'four-bass'},
+                  {'song_id': 'six-guitar'},
+                ]
+              : [
+                  {
+                    'body': {'title': 'Four'},
+                  },
+                ];
+        },
+      ),
+    );
+    addTearDown(account.dispose);
+    final songs = SupabaseSongs(account.client);
+
+    // Signed out there is no user to file a song under.
+    await expectLater(
+      songs.put('four-bass', {'title': 'Four'}),
+      throwsA(isA<AccountException>()),
+    );
+    expect(requests, isEmpty);
+
+    await account.checkCode(_email, _rightCode);
+    await songs.put('four-bass', {'title': 'Four'});
+    expect(await songs.ids(), ['four-bass', 'six-guitar']);
+    expect(await songs.bodies(['four-bass']), [
+      {'title': 'Four'},
+    ]);
+    await songs.remove('four-bass');
+
+    final [put, ids, bodies, remove] = requests;
+    // Every one carries the login, which is what row security reads.
+    for (final request in requests) {
+      expect(request.headers['Authorization'], 'Bearer $_accessToken');
+    }
+    expect(put.method, 'POST');
+    // "Replace the row with the same key", and not "fail if it is there".
+    expect(put.headers['Prefer'], contains('resolution=merge-duplicates'));
+    expect(jsonDecode(put.body), {
+      'user_id': 'user-1',
+      'song_id': 'four-bass',
+      'body': {'title': 'Four'},
+      'updated_at': isA<String>(),
+    });
+    expect(ids.url.queryParameters, {'select': 'song_id'});
+    expect(bodies.url.queryParameters['song_id'], contains('four-bass'));
+    expect(remove.method, 'DELETE');
+    expect(remove.url.queryParameters, {'song_id': 'eq.four-bass'});
+  });
 
   test('a damaged login file is a first launch, not a crash', () async {
     for (final damaged in ['not json', '{"access_token": 7}', '[]']) {

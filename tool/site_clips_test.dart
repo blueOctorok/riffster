@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riffster/account/song_sync.dart';
 import 'package:riffster/app.dart';
 import 'package:riffster/data/demo_song.dart';
 import 'package:riffster/data/library_store.dart';
@@ -39,6 +40,7 @@ import 'package:riffster/widgets/stage/stage_view.dart';
 
 import '../test/support/app_fonts.dart';
 import '../test/support/fake_account.dart';
+import '../test/support/fake_cloud.dart';
 
 const _framesPerSecond = 60;
 const _frame = Duration(microseconds: 1000000 ~/ _framesPerSecond);
@@ -311,14 +313,17 @@ Future<PracticeRun> _openApp(
   );
   await tester.binding.setSurfaceSize(_window);
   final store = SettingsStore.inMemory(instrument: instrument);
+  final library = LibraryStore.inMemory();
+  final account = FakeAccount();
   await tester.pumpWidget(
     RepaintBoundary(
       key: _shot,
       child: RiffsterApp(
         key: UniqueKey(),
         store: store,
-        library: LibraryStore.inMemory(),
-        account: FakeAccount(),
+        library: library,
+        account: account,
+        sync: SongSync(library: library, account: account, cloud: FakeCloud()),
       ),
     ),
   );

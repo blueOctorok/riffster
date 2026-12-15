@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'account/song_sync.dart';
 import 'account/supabase_account.dart';
 import 'app.dart';
 import 'data/library_store.dart';
@@ -17,5 +18,18 @@ Future<void> main() async {
     LibraryStore.open(),
     SupabaseAccount.open(),
   ).wait;
-  runApp(RiffsterApp(store: store, library: library, account: account));
+  runApp(
+    RiffsterApp(
+      store: store,
+      library: library,
+      account: account,
+      sync: SongSync(
+        library: library,
+        account: account,
+        // The same connection the login uses, so every request for a
+        // song carries that login.
+        cloud: SupabaseSongs(account.client),
+      ),
+    ),
+  );
 }
