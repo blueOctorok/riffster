@@ -21,6 +21,7 @@ import '../models/fretting_finger.dart';
 import '../models/instrument.dart';
 import '../models/tab_song.dart';
 import '../music/band.dart';
+import '../music/chord_course.dart';
 import '../music/chord_lane.dart';
 import '../music/drill_line.dart';
 import '../music/find_note.dart';
@@ -39,6 +40,7 @@ import '../widgets/paste_tab_dialog.dart';
 import '../widgets/segment_switch.dart';
 import '../widgets/finger_colors.dart';
 import '../widgets/practice/band_controls.dart';
+import '../widgets/practice/chord_choices.dart';
 import '../widgets/practice/drill_choices.dart';
 import '../widgets/practice/find_note_view.dart';
 import '../widgets/practice/line_choices.dart';
@@ -118,6 +120,9 @@ class _AppShellState extends State<AppShell>
   var _pitchClass = 4;
   var _lineKind = LineKind.major;
   var _practicePage = PracticePage.scales;
+
+  /// Which step of the chord course the Chords page is on.
+  var _chordStep = 0;
   late final FindNote _find;
   var _drillKind = DrillKind.fingerWarmup;
   var _drillBars = DrillBars.four;
@@ -474,9 +479,12 @@ class _AppShellState extends State<AppShell>
     _ear.instrument = _run.song.instrument;
   }
 
-  /// The line the Practice stage is showing: a scale, or a drill.
+  /// The line the Practice stage is showing: a scale, a chord, a
+  /// drill, or a technique.
   TabSong _practiceSong(Instrument instrument) {
     return switch (_practicePage) {
+      // Guitar grips. The page is not offered on a bass.
+      PracticePage.chords => chordCourse[_chordStep],
       PracticePage.drills => practiceDrill(
         instrument: instrument,
         pitchClass: _pitchClass,
@@ -594,6 +602,10 @@ class _AppShellState extends State<AppShell>
   void _chooseInstrument(Instrument instrument) {
     _store.instrument = instrument;
     _loadSong(warmUpFor(instrument));
+    // A page this instrument does not have, which is Chords on a bass.
+    if (!PracticePage.pagesFor(instrument).contains(_practicePage)) {
+      _practicePage = PracticePage.scales;
+    }
     _loadPractice();
     _find.setInstrument(instrument);
     // A lane is strings and frets, so it cannot follow the player to
@@ -883,6 +895,7 @@ class _AppShellState extends State<AppShell>
   /// Build adds the chord book above the stage and plays the lane.
   Widget _practiceSwitch() {
     return PracticePageSwitch(
+      pages: PracticePage.pagesFor(_songRun.song.instrument),
       page: _practicePage,
       onPage: (page) {
         // A scale left running would keep scrolling under Find.
@@ -951,6 +964,14 @@ class _AppShellState extends State<AppShell>
               LineChoices(
                 kind: _lineKind,
                 onKind: (kind) => _chooseLine(kind: kind),
+              )
+            else if (_practicePage == PracticePage.chords)
+              ChordChoices(
+                step: _chordStep,
+                onStep: (step) {
+                  setState(() => _chordStep = step);
+                  _loadPractice();
+                },
               )
             else if (_practicePage == PracticePage.techniques)
               TechniqueChoices(

@@ -52,7 +52,11 @@ class HomeArea extends StatelessWidget {
       AppArea.songs =>
         'Open a tab file or paste a tab, and play along with it.',
       AppArea.practice =>
-        'Scales, drills, and finding a named note, scored as you play.',
+        instrument == Instrument.guitar
+            ? 'Scales, chords, drills, techniques, and finding a named '
+                  'note, scored as you play.'
+            : 'Scales, drills, techniques, and finding a named note, '
+                  'scored as you play.',
       AppArea.build =>
         instrument == Instrument.guitar
             ? 'Drop chords and notes into a lane, add a band, and keep '

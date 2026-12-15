@@ -97,6 +97,9 @@ Everything here is built. The band took the drum groove's place and was built on
 - [x] The band, in place of the drum groove: drums, bass, and a second guitar behind every song that ships and every practice line. A Band button and a Rhythm / Lead switch on the stage. Mixed on the native audio thread, and the playhead follows that clock. Silent on the room mic. Built 2026-12-03 and packed into the download the same day. The page says 3 December 2026, 18 MB.
 - [x] Bass hidden: guitar is the only instrument offered. No first-launch question and no switch on the rail. The bass code and tests stay. Done 2026-12-03.
 - [x] Techniques page: thirteen lessons, one or mixed, Easy / Medium / Hard, about a minute up the neck. Built 2026-12-03. In the 4 December 2026 download.
+- [x] Every Practice page and option checked on bass and on guitar by a test (2026-12-14). One fault found and fixed: an empty last bar on the Hard palm-mute, mute, and accent lines.
+- [x] The chord course is a Chords page in Practice, on guitar only (2026-12-14).
+- [ ] Doubles and Power on the Techniques page are the same two notes. A double stop should be a third on the next string. Decide and fix.
 - [ ] The owner listens to the band on the cable and says what is wrong: each member's level, the feel of each groove, any chord that sounds wrong, and whether the notes on screen stay with the sound.
 - [ ] Decide after listening: a band volume knob, the band on the shared Windows path and with nothing plugged in, and guitar notes recorded on the owner's own guitar.
 - [ ] The website still describes a bass app. Decide what it should say now.

@@ -1,38 +1,59 @@
 import 'package:flutter/material.dart';
 
+import '../../models/instrument.dart';
 import '../../music/drill_line.dart';
 import '../../theme/riffster_theme.dart';
 import '../segment_switch.dart';
 import 'practice_chip.dart';
 
-/// Scales, drills, or finding a named note. The stage holds one of them.
-enum PracticePage { scales, drills, techniques, find }
+/// What Practice can put in front of the player. The stage holds one
+/// of them.
+enum PracticePage {
+  scales(label: 'Scales'),
+  chords(label: 'Chords'),
+  drills(label: 'Drills'),
+  techniques(label: 'Techniques'),
+  find(label: 'Find');
 
-/// The three pages, kept narrow so the switch does not span the stage.
+  const PracticePage({required this.label});
+
+  final String label;
+
+  /// The pages [instrument] has. The chord course is guitar grips, so
+  /// a bass does not get that page.
+  static List<PracticePage> pagesFor(Instrument instrument) {
+    return [
+      for (final page in values)
+        if (page != chords || instrument == Instrument.guitar) page,
+    ];
+  }
+}
+
+/// The pages, kept narrow so the switch does not span the stage.
 class PracticePageSwitch extends StatelessWidget {
   const PracticePageSwitch({
     super.key,
+    required this.pages,
     required this.page,
     required this.onPage,
   });
 
+  final List<PracticePage> pages;
   final PracticePage page;
   final ValueChanged<PracticePage> onPage;
+
+  /// Room for the longest word, "Techniques".
+  static const _pageWidth = 130.0;
 
   @override
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
       child: SizedBox(
-        width: 520,
+        width: _pageWidth * pages.length,
         child: SegmentSwitch<PracticePage>(
-          choices: PracticePage.values,
-          label: (page) => switch (page) {
-            PracticePage.scales => 'Scales',
-            PracticePage.drills => 'Drills',
-            PracticePage.techniques => 'Techniques',
-            PracticePage.find => 'Find',
-          },
+          choices: pages,
+          label: (page) => page.label,
           choiceKey: (page) => Key('practice-${page.name}'),
           selected: page,
           onSelected: onPage,

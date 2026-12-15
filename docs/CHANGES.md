@@ -54,6 +54,15 @@ Not checked: a MusicXML file opened in the app itself, and a file exported from 
 - **Kept on purpose.** On bass, a guitar or vocal part from a file can still be chosen as a melody moved onto the bass. It is saved as a bass song and never shows on guitar.
 - **Tests.** `test/instrument_rule_test.dart` runs each door both ways: a file, Create, the Library, Build, and a melody on bass. The text tab door is in `test/text_tab_test.dart`, and a MusicXML part with no tab is in `test/musicxml_test.dart`.
 
+### Practice, on both instruments
+
+- **Every option was walked.** `test/practice_both_test.dart` builds every line Practice can make, on bass and on guitar: 10 scales and arpeggios, 1,944 drills (6 drills, 12 keys, 3 lengths, 3 note values, 3 levels), 13 techniques at 3 levels alone and all mixed, and 200 Find questions each way. Each line has to have notes, every note has to be a real string and fret at the pitch it claims, the bars have to be whole and join up, and a hammer, pull, slide, or bend has to be one the hand can do where it is written. A second test presses every page and every chip in the app itself.
+- **One thing failed and was fixed.** A palm-mute, fret-hand-mute, or accent line at Hard ended with an empty twenty-first bar, on both instruments. A sixteenth at 80 is 187.5 ms. The start and the length of each note were rounded apart, so the last note of a bar ended one millisecond into the next, and the line was measured as a bar longer than it is. A note's length is now the distance to where the next one starts (`_chug` in `lib/music/technique_line.dart`).
+- **The chord course is back, on guitar.** It was in the app and tested, and no screen opened it. Practice has a Chords page between Scales and Drills: a chip for each grip in teaching order (Em, E, Am, C, G, D, A, Dm, Em7, F#7, Bm, Bm barre), ending on the G · D · Em · C change. Each step now has bars, starting at the first strum, so it has bar lines, a count-in, and a loop. A bass does not get the page, and switching to bass while on it goes to Scales.
+- The Home card for Practice names what is there on each instrument.
+
+Noticed and not changed: on the Techniques page, Doubles and Power put the same two notes on the stage. The comment in `technique_line.dart` says a double stop is a third on the next string, and the code gives it the power chord's fifth. It is in `docs/TODOS.md`.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.

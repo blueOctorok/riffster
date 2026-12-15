@@ -299,17 +299,23 @@ List<TabNote> _chug(
   final notes = <TabNote>[];
   var time = timeMs.toDouble();
   while (time < timeMs + beatMs * 4 - 1) {
+    final startMs = time.round();
+    time += stepMs;
     notes.add(
       _at(
         instrument,
         string,
         fret,
-        time.round(),
-        stepMs.round(),
+        startMs,
+        // Up to where the next one starts, and not the step rounded by
+        // itself. A sixteenth at 80 is 187.5 ms. Rounding the start
+        // and the length apart made the last note of the bar end a
+        // millisecond into the next one, and the line grew an empty
+        // bar at the end.
+        time.round() - startMs,
         technique: technique,
       ),
     );
-    time += stepMs;
   }
   return notes;
 }
