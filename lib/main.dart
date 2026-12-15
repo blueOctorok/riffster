@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'account/song_sync.dart';
 import 'account/supabase_account.dart';
 import 'app.dart';
+import 'create/riffster_create.dart';
 import 'data/library_store.dart';
 import 'data/settings_store.dart';
 
@@ -30,6 +31,7 @@ Future<void> main() async {
         // song carries that login.
         cloud: SupabaseSongs(account.client),
       ),
+      create: RiffsterCreate(account: account),
     ),
   );
 }

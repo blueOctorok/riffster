@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../account/account.dart';
 import '../account/song_sync.dart';
-import '../create/claude_create.dart';
+import '../create/riffster_create.dart';
 import '../audio/band_player.dart';
 import '../audio/clip_recorder.dart';
 import '../audio/guitar_ear.dart';
@@ -77,6 +77,7 @@ class AppShell extends StatefulWidget {
     required this.library,
     required this.account,
     required this.sync,
+    required this.create,
   });
 
   final SettingsStore store;
@@ -85,6 +86,9 @@ class AppShell extends StatefulWidget {
 
   /// Keeps [library] and [account]'s copy of the songs in step.
   final SongSync sync;
+
+  /// Create's line to the AI.
+  final CreateService create;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -826,7 +830,7 @@ class _AppShellState extends State<AppShell>
                             AppArea.library => _libraryPage(),
                             AppArea.create => CreateForm(
                               instrument: _songRun.song.instrument,
-                              send: askClaude,
+                              send: widget.create.send,
                               onSong: (song) {
                                 if (_openSong(song)) _go(AppArea.songs);
                               },

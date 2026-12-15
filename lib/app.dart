@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'account/account.dart';
 import 'account/song_sync.dart';
+import 'create/riffster_create.dart';
 import 'data/library_store.dart';
 import 'data/settings_store.dart';
 import 'models/instrument.dart';
@@ -16,12 +17,14 @@ class RiffsterApp extends StatefulWidget {
     required this.library,
     required this.account,
     required this.sync,
+    required this.create,
   });
 
   final SettingsStore store;
   final LibraryStore library;
   final Account account;
   final SongSync sync;
+  final CreateService create;
 
   @override
   State<RiffsterApp> createState() => _RiffsterAppState();
@@ -57,6 +60,7 @@ class _RiffsterAppState extends State<RiffsterApp> {
                   library: widget.library,
                   account: widget.account,
                   sync: widget.sync,
+                  create: widget.create,
                 ),
         ),
       ),

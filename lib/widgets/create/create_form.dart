@@ -22,7 +22,7 @@ class CreateForm extends StatefulWidget {
   });
 
   final Instrument instrument;
-  final Future<String> Function(String prompt) send;
+  final CreateSend send;
   final ValueChanged<TabSong> onSong;
 
   @override
@@ -78,7 +78,7 @@ class _CreateFormState extends State<CreateForm> {
         return;
       }
       setState(() => _message = checked.problem);
-    } on StateError catch (error) {
+    } on CreateFailure catch (error) {
       if (mounted) setState(() => _message = error.message);
     } finally {
       if (mounted) setState(() => _busy = false);

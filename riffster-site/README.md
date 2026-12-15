@@ -37,6 +37,27 @@ npm install --prefix build/ffmpeg ffmpeg-static
 FFMPEG=build/ffmpeg/node_modules/ffmpeg-static/ffmpeg.exe flutter test tool/site_clips_test.dart
 ```
 
+## The generate route
+
+`src/app/api/generate/route.ts` is where the app's Create page sends a request for the AI to write music. The app sends its words and the player's login token. The route takes one generation from that player's month, asks Claude, and gives the generation back when there is no music to show for it.
+
+It needs three settings on Vercel (Project, Settings, Environment Variables). Without one, the route answers with a sentence that names the one that is missing.
+
+- `ANTHROPIC_API_KEY` is the secret. It lives only here. It is never in the app, in a reply, or in git.
+- `SUPABASE_URL` is `https://zhhxskavcfyaduabmwrv.supabase.co`.
+- `SUPABASE_PUBLISHABLE_KEY` is the `sb_publishable_...` key. Never the secret key: the route does not need it.
+
+The models, the reply limits, and the fixed system line are in `src/lib/generate/settings.ts`. To try Opus on a song by name, change `WHOLE_SONG.model` there and push. The count of generations is in the database, in `supabase/migrations/0002_generations.sql` in the folder above.
+
+To check the route with nothing real behind it:
+
+```bash
+npm run build
+node tool/check_generate.mjs
+```
+
+It starts the built site with `tool/fake_services.mjs` loaded first, which answers Supabase and Anthropic from memory. No network, no key, and no account.
+
 ## Going live
 
 A push to `main` deploys it. The Vercel project root is `riffster-site`.

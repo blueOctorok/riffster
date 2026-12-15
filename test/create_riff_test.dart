@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:riffster/create/claude_create.dart';
 import 'package:riffster/models/instrument.dart';
 import 'package:riffster/music/create_riff.dart';
 import 'package:riffster/music/song_level.dart';
@@ -58,7 +57,7 @@ E2:1 G2:1 A2:1 B2:1 | A2:1 G2:1 E2:2
   test(
     'a bad reply is asked for once more, then refused in plain words',
     () async {
-      var calls = 0;
+      final requests = <CreateRequest>[];
       final checked = await askForRiff(
         instrument: Instrument.guitar,
         ask: const CreateAsk(
@@ -71,9 +70,9 @@ E2:1 G2:1 A2:1 B2:1 | A2:1 G2:1 E2:2
           techniques: {},
           words: '',
         ),
-        send: (prompt) async {
-          calls++;
-          if (calls == 1) return 'not music';
+        send: (request) async {
+          requests.add(request);
+          if (requests.length == 1) return 'not music';
           return '''
 FEEL rock
 CHORDS A5 | A5
@@ -82,8 +81,20 @@ A2:2 E2:2 | A2:4
 ''';
         },
       );
-      expect(calls, 2);
+      expect(requests, hasLength(2));
       expect(checked.song, isNotNull);
+      // The second try says so, which is how the site knows not to
+      // count it again, and it carries what was wrong with the first.
+      expect(requests.first.secondTry, isFalse);
+      expect(requests.last.secondTry, isTrue);
+      expect(requests.last.prompt, startsWith(requests.first.prompt));
+      expect(
+        requests.last.prompt,
+        contains(
+          'The last reply was refused: '
+          'The reply was not a feel, a chord chart, and a riff.',
+        ),
+      );
 
       final refused = await askForRiff(
         instrument: Instrument.guitar,
@@ -97,7 +108,7 @@ A2:2 E2:2 | A2:4
           techniques: {},
           words: '',
         ),
-        send: (prompt) async => 'still not music',
+        send: (request) async => 'still not music',
       );
       expect(refused.song, isNull);
       expect(
@@ -106,19 +117,4 @@ A2:2 E2:2 | A2:4
       );
     },
   );
-
-  test('a release build does not read the key', () {
-    expect(
-      keyFromEnvironment({
-        'RIFFSTER_ANTHROPIC_KEY': 'secret-value',
-      }, debug: false),
-      isNull,
-    );
-    expect(
-      keyFromEnvironment({
-        'RIFFSTER_ANTHROPIC_KEY': 'secret-value',
-      }, debug: true),
-      'secret-value',
-    );
-  });
 }

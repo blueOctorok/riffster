@@ -45,6 +45,33 @@ class CreateAsk {
   final String words;
 }
 
+/// One request for the AI, as it leaves the machine.
+class CreateRequest {
+  const CreateRequest(this.prompt, {this.secondTry = false});
+
+  final String prompt;
+
+  /// The one retry of a reply that could not be played. The site lets
+  /// it ride on the generation the first try took.
+  final bool secondTry;
+}
+
+/// Sends a request and comes back with the reply. It throws a
+/// [CreateFailure] when there is no reply to give. The real one talks
+/// to riffster.xyz. A test passes its own, so nothing here touches the
+/// network.
+typedef CreateSend = Future<String> Function(CreateRequest request);
+
+/// Why a request got no reply, in words for the player.
+class CreateFailure implements Exception {
+  const CreateFailure(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// The line of a prompt that says which neck the notes have to fit.
 ///
 /// The range is the one [placeOnNeck] can place, so a reply that
@@ -158,13 +185,13 @@ CheckedRiff checkCreateReply(
 /// refusal is a plain message. [send] is passed in so a test never
 /// touches the network.
 Future<CheckedRiff> askForRiff({
-  required Future<String> Function(String prompt) send,
+  required CreateSend send,
   required CreateAsk ask,
   required Instrument instrument,
 }) async {
   final prompt = createPrompt(ask, instrument: instrument);
   final first = checkCreateReply(
-    await send(prompt),
+    await send(CreateRequest(prompt)),
     instrument: instrument,
     tempoBpm: ask.tempoBpm,
     level: ask.level,
@@ -172,7 +199,10 @@ Future<CheckedRiff> askForRiff({
   if (first.song != null) return first;
   final second = checkCreateReply(
     await send(
-      '$prompt\nThe last reply was refused: ${first.problem}\nReply again in the same shape.',
+      CreateRequest(
+        '$prompt\nThe last reply was refused: ${first.problem}\nReply again in the same shape.',
+        secondTry: true,
+      ),
     ),
     instrument: instrument,
     tempoBpm: ask.tempoBpm,

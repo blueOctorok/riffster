@@ -129,7 +129,10 @@ Built 2026-12-14. The guitar chord book stays the guitar book.
 
 - [x] Sign in with an email and a six-digit code, kept in a file so the next launch is still signed in. Built 2026-12-14.
 - [ ] Owner: sign in with a real email, close the app, open it, and see the address still on the rail. The Supabase sign-in email has to show the code (`{{ .Token }}`) for this to work.
-- [ ] `riffster.xyz` generate route holding the key, sign-in, payment. The app swaps the test key for the site. Sign-in and the songs are a new Supabase project in the owner's existing paid organization. The owner created it on 2026-12-07. iOS uses it later. The app does not call it yet. Cursor can read it through `.cursor/mcp.json` after the owner signs in.
+- [x] `riffster.xyz` generate route holding the key, and the app calling it. Built 2026-12-14. Ten generations a month for each account, counted in the database.
+- [ ] Owner: put `ANTHROPIC_API_KEY`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY` on the Vercel project. Until then Create answers "Create is not set up on the site yet" and names the missing one.
+- [ ] Payment. Not built, by the owner's decision on 2026-12-14. Until it is, the ten free generations a month are on the owner's Anthropic balance.
+- [ ] Ten a month is a first guess. It is one number, in `generation_limit()` in the database.
 - [x] Their songs live with that login: a named Build, a generation they kept, and a song they imported. The machine keeps a copy so the stage does not wait on the network. Built for Windows 2026-12-14. iOS uses the same table later.
 - [ ] Owner: build a song signed in, delete the `library` folder beside the settings, open the app, and see the song come back. Do it once on bass and once on guitar.
 - [ ] A song changed on two machines keeps whichever copy each machine already has. The sync only fetches a song a machine lacks. Fine for one PC. Decide what should win before iOS.
@@ -240,7 +243,8 @@ Paid. Sign-in is part of this, because a song they paid to generate has to be th
 
 - [ ] The player describes the feel ("a song that sounds like this song"), names chords that must be in it, and picks beginner, intermediate, or advanced.
 - [ ] Claude returns an original note list in that feel. The staff plays it with the same chord names and finger colors as an imported song. The result is not a copy of the named song.
-- [ ] The iOS app and the Windows app call `riffster.xyz`. That site holds the Anthropic key and checks the purchase on the account. A purchase on either platform covers the other. The key is not in either app.
+- [x] The Windows app calls `riffster.xyz`, and that site holds the Anthropic key. Built 2026-12-14. The key is not in the app.
+- [ ] The site checks the purchase on the account, and a purchase on either platform covers the other. Waits for checkout and for iOS.
 
 ### Builder mode
 

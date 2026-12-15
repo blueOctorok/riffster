@@ -41,6 +41,7 @@ import 'package:riffster/widgets/stage/stage_view.dart';
 import '../test/support/app_fonts.dart';
 import '../test/support/fake_account.dart';
 import '../test/support/fake_cloud.dart';
+import '../test/support/fake_create.dart';
 
 const _framesPerSecond = 60;
 const _frame = Duration(microseconds: 1000000 ~/ _framesPerSecond);
@@ -324,6 +325,7 @@ Future<PracticeRun> _openApp(
         library: library,
         account: account,
         sync: SongSync(library: library, account: account, cloud: FakeCloud()),
+        create: FakeCreate(),
       ),
     ),
   );
