@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'account/account.dart';
 import 'data/library_store.dart';
 import 'data/settings_store.dart';
 import 'models/instrument.dart';
@@ -8,10 +9,16 @@ import 'screens/instrument_chooser.dart';
 import 'theme/riffster_theme.dart';
 
 class RiffsterApp extends StatefulWidget {
-  const RiffsterApp({super.key, required this.store, required this.library});
+  const RiffsterApp({
+    super.key,
+    required this.store,
+    required this.library,
+    required this.account,
+  });
 
   final SettingsStore store;
   final LibraryStore library;
+  final Account account;
 
   @override
   State<RiffsterApp> createState() => _RiffsterAppState();
@@ -42,7 +49,11 @@ class _RiffsterAppState extends State<RiffsterApp> {
                     setState(() => store.instrument = instrument);
                   },
                 )
-              : AppShell(store: store, library: widget.library),
+              : AppShell(
+                  store: store,
+                  library: widget.library,
+                  account: widget.account,
+                ),
         ),
       ),
     );

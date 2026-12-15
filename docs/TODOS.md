@@ -127,6 +127,8 @@ Built 2026-12-14. The guitar chord book stays the guitar book.
 
 **Switch to Claude Fable 5.2 for this whole stage, then switch back.**
 
+- [x] Sign in with an email and a six-digit code, kept in a file so the next launch is still signed in. Built 2026-12-14.
+- [ ] Owner: sign in with a real email, close the app, open it, and see the address still on the rail. The Supabase sign-in email has to show the code (`{{ .Token }}`) for this to work.
 - [ ] `riffster.xyz` generate route holding the key, sign-in, payment. The app swaps the test key for the site. Sign-in and the songs are a new Supabase project in the owner's existing paid organization. The owner created it on 2026-12-07. iOS uses it later. The app does not call it yet. Cursor can read it through `.cursor/mcp.json` after the owner signs in.
 - [ ] Their songs live with that login: a named Build, a generation they kept, and a Guitar Pro song they imported. Delete the app, install it, sign in, and those songs are there, on iOS or on Windows. The machine keeps a copy so the stage does not wait on the network. Decided 2026-12-07. Not built.
 - [ ] One purchase covers iOS and Windows. Buying on iOS includes Windows, and buying on Windows includes iOS. The entitlement lives on the account, so signing in on the other platform already owns it. Decided 2026-12-07. Not built.

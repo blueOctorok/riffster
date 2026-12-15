@@ -38,6 +38,7 @@ import 'package:riffster/widgets/stage/stage_metrics.dart';
 import 'package:riffster/widgets/stage/stage_view.dart';
 
 import '../test/support/app_fonts.dart';
+import '../test/support/fake_account.dart';
 
 const _framesPerSecond = 60;
 const _frame = Duration(microseconds: 1000000 ~/ _framesPerSecond);
@@ -317,6 +318,7 @@ Future<PracticeRun> _openApp(
         key: UniqueKey(),
         store: store,
         library: LibraryStore.inMemory(),
+        account: FakeAccount(),
       ),
     ),
   );

@@ -23,6 +23,8 @@ class SideRail extends StatelessWidget {
     required this.level,
     required this.inputOpen,
     required this.onInput,
+    required this.accountEmail,
+    required this.onAccount,
     this.clipStarted,
   });
 
@@ -38,6 +40,10 @@ class SideRail extends StatelessWidget {
   /// True while the input panel is showing.
   final bool inputOpen;
   final VoidCallback onInput;
+
+  /// The address that is signed in, or null when nobody is.
+  final String? accountEmail;
+  final VoidCallback onAccount;
 
   /// When the open clip began, or null when none is recording.
   final DateTime? clipStarted;
@@ -81,6 +87,8 @@ class SideRail extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
               ],
+              _AccountChip(email: accountEmail, onTap: onAccount),
+              const SizedBox(height: 10),
               _InputChip(
                 status: status,
                 level: level,
@@ -140,6 +148,52 @@ class _AreaButton extends StatelessWidget {
                   color: RiffColors.faint,
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Who is signed in, or the way to sign in. Pressing it opens the
+/// account dialog either way.
+class _AccountChip extends StatelessWidget {
+  const _AccountChip({required this.email, required this.onTap});
+
+  final String? email;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final email = this.email;
+    return Tooltip(
+      message: email == null
+          ? 'Sign in to keep your songs with your account'
+          : 'Signed in as $email',
+      child: TextButton(
+        key: const Key('account-chip'),
+        onPressed: onTap,
+        style: _railButtonStyle(lit: false, outlined: true),
+        child: Row(
+          children: [
+            Icon(
+              email == null
+                  ? Icons.person_outline_rounded
+                  : Icons.person_rounded,
+              size: 18,
+              color: email == null ? RiffColors.quiet : RiffColors.gold,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                email ?? 'Sign in',
+                key: const Key('account-chip-label'),
+                maxLines: 1,
+                // A long address keeps its start, which is the part
+                // that tells two of them apart.
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
       ),

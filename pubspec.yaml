@@ -34,6 +34,7 @@ dependencies:
   flutter_soloud: ^5.2.2
   path_provider: ^2.1.6
   record: ^7.1.2
+  supabase: ^2.16.6
   webview_windows: ^0.4.0
 
 # The published Windows recorder holds a long capture buffer. This copy asks
@@ -45,6 +46,9 @@ dependency_overrides:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Already here through supabase. Named so the login test can stand in
+  # for the server and no test reaches the network.
+  http: ^1.6.0
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

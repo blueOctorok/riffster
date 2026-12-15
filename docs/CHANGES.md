@@ -63,6 +63,16 @@ Not checked: a MusicXML file opened in the app itself, and a file exported from 
 
 Noticed and not changed: on the Techniques page, Doubles and Power put the same two notes on the stage. The comment in `technique_line.dart` says a double stop is a third on the next string, and the code gives it the power chord's fifth. It is in `docs/TODOS.md`.
 
+### An account
+
+- **Sign in with an email and a code.** The rail has an account chip under the instrument switch. It opens a dialog: an email, then the six digits Supabase sends to it. There is no password. Signed in, the chip shows the address and the dialog offers Sign out. Nothing in the app needs a login yet. The next two phases do: songs that follow the account, and Create.
+- **The login is kept in one file.** `account.json` sits beside the settings. The next launch reads it and is signed in before the window opens, with no call to the network. Signing out deletes it. A file that cannot be read is thrown away and treated as a first launch.
+- **One new package: `supabase`.** It is the plain Dart one. The Flutter one keeps the session for you and brings six plugins to do it. Keeping a session is reading and writing one file, so the app does that itself (`lib/account/supabase_account.dart`).
+- **Why the client is told "implicit".** The package's default sign-in flow is for a link that leaves the app and comes back, and it refuses to send a code that way without storage for the round trip. A typed code never leaves the app, so the client is made with the other flow.
+- **The rest of the app sees five things.** `Account` in `lib/account/account.dart` is the email, send a code, check a code, sign out, and the token. Widget tests use `FakeAccount` and never touch Supabase.
+- **Tests.** `test/supabase_account_test.dart` runs the real login code against a stand-in server inside the test: a code signs in, a second launch on the same file is signed in with the same token and asks the server nothing, signing out forgets, a wrong code is refused in plain words, and a damaged file is a first launch. `test/account_dialog_test.dart` is the chip and the dialog.
+- **Not checked by me.** A real code from a real email. The owner signs in, closes the app, opens it, and is still signed in. That is first on the test list.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.

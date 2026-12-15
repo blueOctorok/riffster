@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riffster/account/account.dart';
 import 'package:riffster/app.dart';
 import 'package:riffster/data/library_store.dart';
 import 'package:riffster/data/settings_store.dart';
@@ -8,6 +9,7 @@ import 'package:riffster/widgets/shell/app_area.dart';
 import 'package:riffster/widgets/stage/stage_view.dart';
 
 import 'app_fonts.dart';
+import 'fake_account.dart';
 
 /// Opens the app in a window of [size], as a player who has already
 /// answered the first-launch question with [instrument], and goes to
@@ -19,6 +21,7 @@ Future<SettingsStore> openApp(
   AppArea area = AppArea.songs,
   Size size = const Size(1264, 681),
   LibraryStore? library,
+  Account? account,
 }) async {
   // The test font's letters are wide squares. In those, the wordmark
   // alone is wider than the rail, so the app is drawn in its own type.
@@ -29,7 +32,12 @@ Future<SettingsStore> openApp(
   addTearDown(tester.view.resetDevicePixelRatio);
   final store = SettingsStore.inMemory(instrument: instrument);
   await tester.pumpWidget(
-    RiffsterApp(store: store, library: library ?? LibraryStore.inMemory()),
+    RiffsterApp(
+      store: store,
+      library: library ?? LibraryStore.inMemory(),
+      // Signed out, unless the test brings its own.
+      account: account ?? FakeAccount(),
+    ),
   );
   // The app opens on Home, or on the chooser when no instrument is set.
   if (instrument != null && area != AppArea.home) await goTo(tester, area);

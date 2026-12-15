@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../account/account.dart';
 import '../create/claude_create.dart';
 import '../audio/band_player.dart';
 import '../audio/clip_recorder.dart';
@@ -34,6 +35,7 @@ import '../music/practice_run.dart';
 import '../theme/neck_theme.dart';
 import '../theme/riffster_theme.dart';
 import '../widgets/build/build_panel.dart';
+import '../widgets/account_dialog.dart';
 import '../widgets/create/create_form.dart';
 import '../widgets/open_menu.dart';
 import '../widgets/paste_tab_dialog.dart';
@@ -68,10 +70,16 @@ import 'library_area.dart';
 /// themselves, so a frame of animation or a jump of the level meter
 /// never rebuilds the whole window.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.store, required this.library});
+  const AppShell({
+    super.key,
+    required this.store,
+    required this.library,
+    required this.account,
+  });
 
   final SettingsStore store;
   final LibraryStore library;
+  final Account account;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -229,6 +237,7 @@ class _AppShellState extends State<AppShell>
     for (final run in [_songRun, _laneRun, _practiceRun]) {
       run.addListener(_syncBand);
     }
+    widget.account.addListener(_onAccount);
     // Widget tests must not open the microphone or the speaker.
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
     // A recording that will not load leaves the band silent. The stage
@@ -257,8 +266,14 @@ class _AppShellState extends State<AppShell>
     });
   }
 
+  /// Someone signed in or out. The rail shows who.
+  void _onAccount() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    widget.account.removeListener(_onAccount);
     _store.flush();
     _guitarWatch?.cancel();
     _ticker.dispose();
@@ -743,6 +758,8 @@ class _AppShellState extends State<AppShell>
                   level: _level,
                   inputOpen: _inputOpen,
                   onInput: () => setState(() => _inputOpen = !_inputOpen),
+                  accountEmail: widget.account.email,
+                  onAccount: () => showAccountDialog(context, widget.account),
                   clipStarted: _clips?.started,
                 ),
                 Expanded(
