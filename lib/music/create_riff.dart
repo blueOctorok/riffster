@@ -5,6 +5,7 @@ import '../models/tab_note.dart';
 import '../models/tab_song.dart';
 import '../models/technique.dart';
 import 'band.dart';
+import 'melody_on_bass.dart';
 import 'place_on_neck.dart';
 import 'position_fingering.dart';
 import 'riff_text.dart';
@@ -54,13 +55,21 @@ class CreateAsk {
 
 /// One request for the AI, as it leaves the machine.
 class CreateRequest {
-  const CreateRequest(this.prompt, {this.secondTry = false});
+  const CreateRequest(
+    this.prompt, {
+    this.secondTry = false,
+    this.wholeSong = false,
+  });
 
   final String prompt;
 
   /// The one retry of a reply that could not be played. The site lets
   /// it ride on the generation the first try took.
   final bool secondTry;
+
+  /// A whole song asked for by name. The site gives the reply more
+  /// room, and its own choice of model.
+  final bool wholeSong;
 }
 
 /// Sends a request and comes back with the reply. It throws a
@@ -103,18 +112,20 @@ String playerLine(String words) {
 /// the shape [checkCreateReply] reads.
 ///
 /// [feel] is the feel the band is to play. Without one the AI picks,
-/// and is told the names it can pick from.
-String replyRules(SongLevel level, {BandFeel? feel}) {
+/// and is told the names it can pick from. With [tempoLine] the reply
+/// also says how fast the song is, for a song the AI knows and the
+/// player has not given a tempo for.
+String replyRules(SongLevel level, {BandFeel? feel, bool tempoLine = false}) {
   final feels = BandFeel.values.map((feel) => feel.name).join(' ');
   return '''
 Reply in exactly this shape and no other words:
 
-FEEL ${feel?.name ?? 'rock'}
+${tempoLine ? 'TEMPO 96\n' : ''}FEEL ${feel?.name ?? 'rock'}
 CHORDS E5 | A5
 RIFF
 E2:1 G2:1 A2:2 | E2:4
 
-${feel == null ? 'FEEL is one of: $feels\n' : ''}CHORDS is what the band plays, a bar at a time with | between bars, for as many bars as the riff. A chord is a root and one of: nothing, m, 5, 7, m7, maj7.
+${tempoLine ? 'TEMPO is the speed of the song in beats a minute, a whole number.\n' : ''}${feel == null ? 'FEEL is one of: $feels\n' : ''}CHORDS is what the band plays, a bar at a time with | between bars, for as many bars as the riff. A chord is a root and one of: nothing, m, 5, 7, m7, maj7.
 Note names are like E2 or Bb3. A length is beats: 1, .5, .25, or a fraction 2/3. `-` is a rest. `|` ends a bar, and every bar holds exactly 4 beats.
 A technique, when you use one, goes after the length with @: h p t ls ss b1 b2 b3 ~ tp > pm x
 You can join them, as in @b2~ or @h,pm
@@ -157,18 +168,39 @@ class CheckedRiff {
 /// [title] is what the song is called. With [bars], the reply has to
 /// be exactly that many bars long, for a line that has to sit over a
 /// chart that is already written.
+///
+/// Without [tempoBpm] the tempo is the reply's own `TEMPO` line, for a
+/// song the AI knows the speed of. With [foldOntoBass], a note off the
+/// bass neck is moved by octaves until it is on it, and is not a
+/// reason to refuse. [bassPlaysTheLine] is false for a tune, which
+/// wants the band's bass on the chords and not doubling it.
 CheckedRiff checkCreateReply(
   String reply, {
   required Instrument instrument,
-  required int tempoBpm,
   required SongLevel level,
+  int? tempoBpm,
   String title = 'Created',
   int? bars,
+  bool foldOntoBass = false,
+  bool bassPlaysTheLine = true,
 }) {
   final read = _parts(reply);
   if (read == null) {
     return const CheckedRiff.problem(
       'The reply was not a feel, a chord chart, and a riff.',
+    );
+  }
+  final tempo = tempoBpm ?? read.tempo;
+  if (tempo == null) {
+    return const CheckedRiff.problem(
+      'The reply did not say how fast the song is.',
+    );
+  }
+  // Only a tempo the reply named is doubted. One that was passed in
+  // is the tempo of a song that is already being played.
+  if (tempoBpm == null && (tempo < _slowest || tempo > _fastest)) {
+    return const CheckedRiff.problem(
+      'The reply gave a tempo no song is played at.',
     );
   }
   final BandFeel feel;
@@ -179,7 +211,7 @@ CheckedRiff checkCreateReply(
   }
   final ({List<Pitch> pitches, List<SongBar> bars}) parsed;
   try {
-    parsed = readRiffText(read.riff, tempoBpm: tempoBpm);
+    parsed = readRiffText(read.riff, tempoBpm: tempo);
   } on FormatException catch (error) {
     return CheckedRiff.problem(error.message);
   }
@@ -196,20 +228,31 @@ CheckedRiff checkCreateReply(
   final List<TabNote> placed;
   try {
     placed = assignPositionFingers(
-      placeOnNeck(parsed.pitches, instrument: instrument),
+      placeOnNeck(
+        foldOntoBass ? foldedOntoBass(parsed.pitches) : parsed.pitches,
+        instrument: instrument,
+      ),
       instrument: instrument,
     );
   } on ArgumentError catch (error) {
-    return CheckedRiff.problem('${error.message}');
+    // A pitch off the neck is named, so a second try can fix it:
+    // "E4 is not on the bass neck".
+    final value = error.invalidValue;
+    final what = value is int ? pitchName(value) : 'A technique';
+    return CheckedRiff.problem('$what ${error.message}.');
   }
   final playable = _playable(placed, level);
   if (playable != null) return CheckedRiff.problem(playable);
   final song = TabSong(
     title: title,
-    tempoBpm: tempoBpm,
+    tempoBpm: tempo,
     instrument: instrument,
     bars: parsed.bars,
-    band: BandChart(feel: feel, chords: read.chords, bassPlaysTheLine: true),
+    band: BandChart(
+      feel: feel,
+      chords: read.chords,
+      bassPlaysTheLine: bassPlaysTheLine,
+    ),
     notes: placed,
   );
   try {
@@ -246,18 +289,21 @@ Future<CheckedRiff> askForRiff({
 ///
 /// Every kind of request goes through here, each with its own prompt
 /// and its own check, so "ask, check, ask again" is written once.
+/// [wholeSong] is passed on with both tries.
 Future<CheckedRiff> askTwice({
   required CreateSend send,
   required String prompt,
   required CheckedRiff Function(String reply) check,
+  bool wholeSong = false,
 }) async {
-  final first = check(await send(CreateRequest(prompt)));
+  final first = check(await send(CreateRequest(prompt, wholeSong: wholeSong)));
   if (first.song != null) return first;
   final second = check(
     await send(
       CreateRequest(
         '$prompt\nThe last reply was refused: ${first.problem}\nReply again in the same shape.',
         secondTry: true,
+        wholeSong: wholeSong,
       ),
     ),
   );
@@ -267,15 +313,24 @@ Future<CheckedRiff> askTwice({
   );
 }
 
-({String feel, String chords, String riff})? _parts(String reply) {
+/// The slowest and fastest tempo a reply may name. Outside these it is
+/// a slip of the pen and not a song.
+const _slowest = 40;
+const _fastest = 240;
+
+({String feel, String chords, String riff, int? tempo})? _parts(String reply) {
   String? feel;
   String? chords;
+  int? tempo;
   final riff = StringBuffer();
   var inRiff = false;
   for (final raw in reply.split('\n')) {
     final line = raw.trim();
     if (line.isEmpty) continue;
-    if (line.startsWith('FEEL ')) {
+    if (line.startsWith('TEMPO ')) {
+      tempo = int.tryParse(line.substring(6).trim());
+      inRiff = false;
+    } else if (line.startsWith('FEEL ')) {
       feel = line.substring(5).trim();
       inRiff = false;
     } else if (line.startsWith('CHORDS ')) {
@@ -288,7 +343,7 @@ Future<CheckedRiff> askTwice({
     }
   }
   if (feel == null || chords == null || riff.isEmpty) return null;
-  return (feel: feel, chords: chords, riff: riff.toString());
+  return (feel: feel, chords: chords, riff: riff.toString(), tempo: tempo);
 }
 
 BandFeel _feel(String name) {

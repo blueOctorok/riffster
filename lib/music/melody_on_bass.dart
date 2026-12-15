@@ -33,10 +33,37 @@ List<TabNote> melodyOnBass(
   List<TabNote> part, {
   Register register = Register.low,
 }) {
-  final line = topLine(part);
+  return placeOnNeck(
+    foldedOntoBass([
+      for (final note in topLine(part))
+        (
+          timeMs: note.timeMs,
+          durationMs: note.durationMs,
+          midi: note.midi,
+          technique: note.technique,
+        ),
+    ], register: register),
+    instrument: Instrument.bass,
+  );
+}
+
+/// [line] moved by octaves until every note is one a four-string bass
+/// has: the whole line first, then any note still off the neck by
+/// itself. It is one note at a time, with no strings or frets yet.
+///
+/// A tune the AI writes for a bass goes through this too, so a high
+/// sung line still lands on four strings.
+List<Pitch> foldedOntoBass(
+  List<Pitch> line, {
+  Register register = Register.low,
+}) {
   final range = placedRange(Instrument.bass);
-  final shift = _octaveShift(line, register, range);
-  return placeOnNeck([
+  final shift = _octaveShift(
+    [for (final note in line) note.midi],
+    register,
+    range,
+  );
+  return [
     for (final note in line)
       (
         timeMs: note.timeMs,
@@ -44,7 +71,7 @@ List<TabNote> melodyOnBass(
         midi: _foldedInto(range, note.midi + shift),
         technique: note.technique,
       ),
-  ], instrument: Instrument.bass);
+  ];
 }
 
 /// The highest note at each time, in time order.
@@ -59,13 +86,13 @@ List<TabNote> topLine(List<TabNote> notes) {
 
 /// How many semitones to move the whole line: always whole octaves.
 int _octaveShift(
-  List<TabNote> line,
+  List<int> line,
   Register register,
   ({int lowest, int highest}) range,
 ) {
   int fitting(int shift) {
     return line.where((note) {
-      final midi = note.midi + shift;
+      final midi = note + shift;
       return midi >= range.lowest && midi <= range.highest;
     }).length;
   }

@@ -32,6 +32,7 @@ import '../music/instrument_rule.dart';
 import '../music/lane_draft.dart';
 import '../music/scale_line.dart';
 import '../music/song_assist.dart';
+import '../music/song_by_name.dart';
 import '../music/song_level.dart';
 import '../music/technique_line.dart';
 import '../music/practice_run.dart';
@@ -1043,6 +1044,14 @@ class _AppShellState extends State<AppShell>
       onSignIn: () => showAccountDialog(context, widget.account),
       onMake: (ask) => _askAi(
         () => askForRiff(
+          send: send,
+          ask: ask,
+          instrument: _songRun.song.instrument,
+        ),
+        _openCreated,
+      ),
+      onMakeNamed: (ask) => _askAi(
+        () => askForNamedSong(
           send: send,
           ask: ask,
           instrument: _songRun.song.instrument,

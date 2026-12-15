@@ -360,6 +360,118 @@ void main() {
     expect(create.requests.last.prompt, isNot(contains('E1:4')));
   });
 
+  testWidgets('a song by name asks for the song, the artist, and one choice', (
+    tester,
+  ) async {
+    final library = LibraryStore.inMemory();
+    final create = FakeCreate(
+      replies: [
+        'TEMPO 92\nFEEL soul\nCHORDS Em | Am\nRIFF\nE4:4 | A3:2 B3:2',
+        const CreateFailure(
+          'That song was too long to write in one go. Ask for a part of '
+          'it, such as the chorus.',
+        ),
+      ],
+      left: 10,
+    );
+    await openApp(
+      tester,
+      instrument: Instrument.bass,
+      area: AppArea.create,
+      library: library,
+      account: FakeAccount(email: _email),
+      create: create,
+    );
+
+    await press(tester, find.byKey(const Key('create-by-name')));
+    // The song brings its own key, tempo, length, and feel.
+    for (final gone in ['create-key-E', 'create-tempo-100', 'create-bars-4']) {
+      expect(find.byKey(Key(gone)), findsNothing);
+    }
+    expect(find.byKey(const Key('create-feel-rock')), findsNothing);
+    expect(find.text('Bass version'), findsOneWidget);
+    expect(find.text('Bass part'), findsOneWidget);
+    expect(find.byKey(const Key('create-level-medium')), findsOneWidget);
+    // Nothing to ask for until the song has a name.
+    expect(_canPress(tester, 'create-make'), isFalse);
+
+    await tester.enterText(
+      find.byKey(const Key('create-named-song')),
+      'Made Up Song',
+    );
+    await tester.enterText(
+      find.byKey(const Key('create-named-artist')),
+      'The Nobodies',
+    );
+    await tester.enterText(
+      find.byKey(const Key('create-words')),
+      'just the chorus',
+    );
+    await tester.pump();
+    await _pressAndWait(tester, 'create-make');
+
+    final request = create.requests.single;
+    expect(request.wholeSong, isTrue);
+    expect(
+      request.prompt,
+      contains('Write "Made Up Song" by The Nobodies as a bass version'),
+    );
+    expect(request.prompt, contains('The player said: just the chorus\n'));
+
+    final song = stageOf(tester).run.song;
+    expect(song.title, 'Made Up Song — bass version');
+    expect(song.tempoBpm, 92);
+    expect(song.instrument, Instrument.bass);
+    // Written above the bass, and folded down onto it.
+    expect(song.notes.map((note) => note.midi % 12), [4, 9, 11]);
+    expect(song.notes.every((note) => note.midi <= 63), isTrue);
+    expect(song.band!.chords, 'Em | Am');
+    expect(_yours(library), ['made-up-song-bass-version-bass']);
+
+    // The other choice, and a song too long for one reply.
+    await goTo(tester, AppArea.create);
+    await press(tester, find.byKey(const Key('create-by-name')));
+    await press(tester, find.byKey(const Key('create-line-part')));
+    await tester.enterText(
+      find.byKey(const Key('create-named-song')),
+      'Made Up Song',
+    );
+    await tester.pump();
+    await _pressAndWait(tester, 'create-make');
+
+    expect(
+      create.requests.last.prompt,
+      contains('Write the bass part of "Made Up Song":'),
+    );
+    final message = find.byKey(const Key('create-message'));
+    expect(
+      tester.widget<Text>(message).data,
+      'That song was too long to write in one go. Ask for a part of it, '
+      'such as the chorus.',
+    );
+    expect(_yours(library), ['made-up-song-bass-version-bass']);
+
+    // Back to a kind that is written from scratch.
+    await press(tester, find.byKey(const Key('create-riff')));
+    expect(find.byKey(const Key('create-key-E')), findsOneWidget);
+    expect(find.byKey(const Key('create-named-song')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on guitar the choices are Guitar version and Guitar part', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      area: AppArea.create,
+      account: FakeAccount(email: _email),
+    );
+    await press(tester, find.byKey(const Key('create-by-name')));
+    expect(find.text('Guitar version'), findsOneWidget);
+    expect(find.text('Guitar part'), findsOneWidget);
+    expect(find.text('Bass version'), findsNothing);
+  });
+
   testWidgets('Continue in Build puts the new bars on the end of the lane', (
     tester,
   ) async {

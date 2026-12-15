@@ -76,6 +76,7 @@ class RiffsterCreate extends ChangeNotifier implements CreateService {
             headers: _headers(token),
             body: jsonEncode({
               'prompt': request.prompt,
+              if (request.wholeSong) 'wholeSong': true,
               if (request.secondTry && _retryKey != null) 'retry': _retryKey,
             }),
           )

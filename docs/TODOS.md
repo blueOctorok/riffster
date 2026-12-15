@@ -126,8 +126,11 @@ Built 2026-12-14. The guitar chord book stays the guitar book.
 - [x] Continue: for the open song in Create, and for the lane in Build. Built 2026-12-14.
 - [x] Easier: the open song in Create, the lane in Build. One note at a time, 32 bars of four beats or shorter. Built 2026-12-14.
 - [x] The other assists: variation, harder, a riff from the misses, a bass line under the chords (bass only). One row in Create. Built 2026-12-14.
+- [x] A song by name: a version (the instrument carries the tune) or a part (the line on the record), on bass and on guitar. The reply sets the tempo. Built 2026-12-14.
+- [ ] The owner asks for one song he knows well as a bass version and plays it. If it is not close, change `WHOLE_SONG.model` in `riffster-site/src/lib/generate/settings.ts` to `claude-opus-5-5`, push, and ask again. If neither is close, By name comes off the form. Needs a bass and ears.
+- [ ] The whole-song reply limit, 32,000 tokens, is a first guess. A song that comes back "too long to write in one go" every time means it is too low.
 - [ ] The owner makes one of each kind on bass and on guitar and plays it. Needs ears.
-- [ ] A legal check on what the AI is asked to write, before checkout is built. The app no longer tells the AI what it may not write (decided 2026-12-14), so this is the gate on taking money.
+- [ ] A legal check on what the AI is asked to write, before checkout is built. The app no longer tells the AI what it may not write (decided 2026-12-14), and a player can ask for a song by its name, so this is the gate on taking money.
 
 ### Stage 8: Paid
 

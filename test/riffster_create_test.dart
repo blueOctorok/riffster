@@ -99,6 +99,25 @@ void main() {
     },
   );
 
+  test('a whole song says so, on the first try and the second', () async {
+    final create = createWith(
+      (_) => _json(200, {'text': 'reply', 'left': 9, 'retry': 'key-1'}),
+    );
+
+    await create.send(const CreateRequest('a song', wholeSong: true));
+    await create.send(
+      const CreateRequest('again', wholeSong: true, secondTry: true),
+    );
+
+    expect(
+      [for (final request in requests) jsonDecode(request.body)],
+      [
+        {'prompt': 'a song', 'wholeSong': true},
+        {'prompt': 'again', 'wholeSong': true, 'retry': 'key-1'},
+      ],
+    );
+  });
+
   test('a fresh request never carries an old key', () async {
     final create = createWith(
       (_) => _json(200, {'text': 'reply', 'left': 9, 'retry': 'key-1'}),
