@@ -75,7 +75,6 @@ class SideRail extends StatelessWidget {
                 _AreaButton(
                   area: item,
                   selected: item == area,
-                  ready: item.readyFor(instrument),
                   onTap: () => onArea(item),
                 ),
               const Spacer(),
@@ -104,19 +103,16 @@ class SideRail extends StatelessWidget {
   }
 }
 
-/// One line of the rail. The area you are in is lit. An area that is
-/// not built yet is dim and says so.
+/// One line of the rail. The area you are in is lit.
 class _AreaButton extends StatelessWidget {
   const _AreaButton({
     required this.area,
     required this.selected,
-    required this.ready,
     required this.onTap,
   });
 
   final AppArea area;
   final bool selected;
-  final bool ready;
   final VoidCallback onTap;
 
   @override
@@ -125,29 +121,17 @@ class _AreaButton extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 4),
       child: TextButton(
         key: Key('area-${area.name}'),
-        onPressed: ready ? onTap : null,
+        onPressed: onTap,
         style: _railButtonStyle(lit: selected),
         child: Row(
           children: [
             Icon(
               area.icon,
               size: 20,
-              color: selected
-                  ? RiffColors.gold
-                  : ready
-                  ? RiffColors.quiet
-                  : RiffColors.faint,
+              color: selected ? RiffColors.gold : RiffColors.quiet,
             ),
             const SizedBox(width: 12),
             Expanded(child: Text(area.label)),
-            if (!ready)
-              Text(
-                'SOON',
-                style: RiffText.caption.copyWith(
-                  fontSize: 9,
-                  color: RiffColors.faint,
-                ),
-              ),
           ],
         ),
       ),

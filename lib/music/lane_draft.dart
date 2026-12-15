@@ -205,6 +205,32 @@ class LaneDraft extends ChangeNotifier {
     _musicChanged();
   }
 
+  /// Puts whole bars on the end, starting on a bar line. [lane] is the
+  /// new bars as pieces, and [chords] is what the band plays under them.
+  void addBars(List<LanePiece> lane, {required String chords}) {
+    List<LanePiece> whole(List<LanePiece> lane) {
+      return toBarLine(lane, tempoBpm: _tempoBpm, beatsPerBar: _beatsPerBar);
+    }
+
+    // A typed chart starts over when it runs out. So it is written out
+    // for the bars already here, and the new chords go after those.
+    // Chord cards write their own chart and need nothing.
+    if (!hasChordCards && _typedChords.trim().isNotEmpty) {
+      _typedChords = [
+        ...chartBars(_typedChords, _song.bars.length),
+        chords,
+      ].join(' | ');
+    }
+    // A new list, because an unpadded lane comes back as itself, and
+    // clearing it would empty what is about to be put back.
+    final all = [...whole(_pieces), ...whole(lane)];
+    _pieces
+      ..clear()
+      ..addAll(all);
+    _selected = null;
+    _musicChanged();
+  }
+
   /// Sets the technique of the selected note. Nothing else has one.
   void setTechnique(Technique? technique) {
     final index = _selected;

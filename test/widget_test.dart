@@ -357,8 +357,6 @@ void main() {
     expect(canGoTo(tester, AppArea.build), isTrue);
     expect(canGoTo(tester, AppArea.library), isTrue);
     expect(canGoTo(tester, AppArea.practice), isTrue);
-    // Create opens in a debug build, which is how tests run. A release
-    // build compiles this check to false, so the download still says Soon.
     expect(canGoTo(tester, AppArea.create), isTrue);
 
     // Home has no stage, so Space has nothing to start.

@@ -11,15 +11,22 @@ import 'riff_text.dart';
 import 'song_level.dart';
 import 'technique_line.dart';
 
-/// What Create asks Claude for.
+/// What Create asks the AI for.
 enum CreateKind {
   lick(label: 'Lick'),
   riff(label: 'Riff'),
-  exercise(label: 'Exercise');
+  exercise(label: 'Exercise'),
+  song(label: 'Song');
 
   const CreateKind({required this.label});
 
   final String label;
+
+  /// The lengths this kind is offered in, in bars. A song is long
+  /// enough to have parts, and the others are something to loop.
+  List<int> get barChoices {
+    return this == song ? const [16, 32] : const [2, 4, 8];
+  }
 }
 
 /// One request. [words] is the player's own line about the sound.
@@ -84,36 +91,55 @@ String neckLine(Instrument instrument) {
       '${pitchName(range.highest)}, and nothing outside that.';
 }
 
-/// The words sent to Claude, for the instrument in hand. They forbid
-/// copying a song by name.
+/// The line of a prompt that carries the player's own words, as typed.
+/// What may be asked for is between the player and the AI. Nothing
+/// here adds to it or takes from it.
+String playerLine(String words) {
+  final typed = words.trim();
+  return 'The player said: ${typed.isEmpty ? 'No extra description.' : typed}';
+}
+
+/// The end of every prompt: the shape a reply has to have, which is
+/// the shape [checkCreateReply] reads.
+///
+/// [feel] is the feel the band is to play. Without one the AI picks,
+/// and is told the names it can pick from.
+String replyRules(SongLevel level, {BandFeel? feel}) {
+  final feels = BandFeel.values.map((feel) => feel.name).join(' ');
+  return '''
+Reply in exactly this shape and no other words:
+
+FEEL ${feel?.name ?? 'rock'}
+CHORDS E5 | A5
+RIFF
+E2:1 G2:1 A2:2 | E2:4
+
+${feel == null ? 'FEEL is one of: $feels\n' : ''}CHORDS is what the band plays, a bar at a time with | between bars, for as many bars as the riff. A chord is a root and one of: nothing, m, 5, 7, m7, maj7.
+Note names are like E2 or Bb3. A length is beats: 1, .5, .25, or a fraction 2/3. `-` is a rest. `|` ends a bar, and every bar holds exactly 4 beats.
+A technique, when you use one, goes after the length with @: h p t ls ss b1 b2 b3 ~ tp > pm x
+You can join them, as in @b2~ or @h,pm
+${level.name} may use only the techniques that level keeps. Easy is plain notes. Medium may use h, p, ls, ss, pm, and >. Hard may use any of the codes.
+If you will not write this, reply with the one word DECLINED, then your reason, and nothing else.
+''';
+}
+
+/// The words sent to the AI for a new line, for the instrument in hand.
 String createPrompt(CreateAsk ask, {required Instrument instrument}) {
   final wanted = ask.techniques.isEmpty
       ? 'no particular technique'
       : ask.techniques.map((kind) => kind.title).join(', ');
-  final words = ask.words.trim().isEmpty
-      ? 'No extra description.'
-      : ask.words.trim();
+  final shape = ask.kind == CreateKind.song
+      ? 'Give it the shape of a song: a part that sets it up, a part that '
+            'lifts, and an ending.\n'
+      : '';
   return '''
 Write an original ${instrument.label.toLowerCase()} ${ask.kind.name} in ${ask.keyName}.
 ${neckLine(instrument)}
 Tempo ${ask.tempoBpm}. ${ask.level.label} level. ${ask.bars} bars of 4 beats.
 Feel: ${ask.feel.name}. Feature: $wanted.
-The player said: $words
+$shape${playerLine(ask.words)}
 
-Write original material. Never copy a named song's melody, lyrics, or signature part. If the player's words name a song, take only the spirit of it and write a new tune. Do not quote that song.
-
-Reply in exactly this shape and no other words:
-
-FEEL ${ask.feel.name}
-CHORDS E5 | A5
-RIFF
-E2:1 G2:1 | A2:2
-
-Note names are like E2 or Bb3. A length is beats: 1, .5, .25, or a fraction 2/3. `-` is a rest. `|` ends a bar, and every bar holds exactly 4 beats.
-A technique, when you use one, goes after the length with @: h p t ls ss b1 b2 b3 ~ tp > pm x
-You can join them, as in @b2~ or @h,pm
-${ask.level.name} may use only the techniques that level keeps. Easy is plain notes. Medium may use h, p, ls, ss, pm, and >. Hard may use any of the codes.
-''';
+${replyRules(ask.level, feel: ask.feel)}''';
 }
 
 /// A reply that became a song, or a plain reason it did not.
@@ -127,11 +153,17 @@ class CheckedRiff {
 
 /// Reads a reply and refuses it unless every bar, fret, and technique
 /// can be played. A bad reply is a problem, never half a song.
+///
+/// [title] is what the song is called. With [bars], the reply has to
+/// be exactly that many bars long, for a line that has to sit over a
+/// chart that is already written.
 CheckedRiff checkCreateReply(
   String reply, {
   required Instrument instrument,
   required int tempoBpm,
   required SongLevel level,
+  String title = 'Created',
+  int? bars,
 }) {
   final read = _parts(reply);
   if (read == null) {
@@ -154,6 +186,11 @@ CheckedRiff checkCreateReply(
   if (parsed.pitches.isEmpty) {
     return const CheckedRiff.problem('The riff had no notes.');
   }
+  if (bars != null && parsed.bars.length != bars) {
+    return CheckedRiff.problem(
+      'The reply was ${parsed.bars.length} bars, and it has to be $bars.',
+    );
+  }
   final List<TabNote> placed;
   try {
     placed = assignPositionFingers(
@@ -166,7 +203,7 @@ CheckedRiff checkCreateReply(
   final playable = _playable(placed, level);
   if (playable != null) return CheckedRiff.problem(playable);
   final song = TabSong(
-    title: 'Created',
+    title: title,
     tempoBpm: tempoBpm,
     instrument: instrument,
     bars: parsed.bars,
@@ -181,32 +218,46 @@ CheckedRiff checkCreateReply(
   return CheckedRiff.song(song);
 }
 
-/// Asks once, and once more if the reply cannot be played. The second
-/// refusal is a plain message. [send] is passed in so a test never
-/// touches the network.
+/// Asks for a new line, named after its kind and key. [send] is passed
+/// in so a test never touches the network.
 Future<CheckedRiff> askForRiff({
   required CreateSend send,
   required CreateAsk ask,
   required Instrument instrument,
-}) async {
-  final prompt = createPrompt(ask, instrument: instrument);
-  final first = checkCreateReply(
-    await send(CreateRequest(prompt)),
-    instrument: instrument,
-    tempoBpm: ask.tempoBpm,
-    level: ask.level,
+}) {
+  return askTwice(
+    send: send,
+    prompt: createPrompt(ask, instrument: instrument),
+    check: (reply) => checkCreateReply(
+      reply,
+      instrument: instrument,
+      tempoBpm: ask.tempoBpm,
+      level: ask.level,
+      title: '${ask.kind.label} in ${ask.keyName}',
+    ),
   );
+}
+
+/// Sends [prompt], and once more if [check] refuses the reply. The
+/// second try is told what was wrong with the first. A second refusal
+/// is a plain message.
+///
+/// Every kind of request goes through here, each with its own prompt
+/// and its own check, so "ask, check, ask again" is written once.
+Future<CheckedRiff> askTwice({
+  required CreateSend send,
+  required String prompt,
+  required CheckedRiff Function(String reply) check,
+}) async {
+  final first = check(await send(CreateRequest(prompt)));
   if (first.song != null) return first;
-  final second = checkCreateReply(
+  final second = check(
     await send(
       CreateRequest(
         '$prompt\nThe last reply was refused: ${first.problem}\nReply again in the same shape.',
         secondTry: true,
       ),
     ),
-    instrument: instrument,
-    tempoBpm: ask.tempoBpm,
-    level: ask.level,
   );
   if (second.song != null) return second;
   return const CheckedRiff.problem(

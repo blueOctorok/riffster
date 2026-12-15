@@ -1,7 +1,4 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-
-import '../../models/instrument.dart';
 
 /// The places in the app, in the order the rail lists them.
 enum AppArea {
@@ -16,16 +13,4 @@ enum AppArea {
 
   final String label;
   final IconData icon;
-
-  /// Whether this area can be opened today. The others are listed so
-  /// the shape of the app is visible, and are marked as on the way.
-  /// When an area is built, its line here is the one thing to change.
-  bool readyFor(Instrument instrument) {
-    return switch (this) {
-      home || songs || library || practice || build => true,
-      // The download stays on Soon. A debug build is where Create
-      // runs, because that is the only build that can read the key.
-      create => kDebugMode,
-    };
-  }
 }

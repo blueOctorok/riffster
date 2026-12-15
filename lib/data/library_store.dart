@@ -69,6 +69,18 @@ class LibraryStore {
     ];
   }
 
+  /// [song] under a title the Library does not have yet: the one it
+  /// came with, or that and the first number that is free, as in
+  /// "Riff in E 2". Saving it then replaces nothing.
+  TabSong withFreeTitle(TabSong song) {
+    final taken = {for (final item in items) item.id};
+    var named = song;
+    for (var number = 2; taken.contains(libraryIdOf(named)); number++) {
+      named = song.withTitle('${song.title} $number');
+    }
+    return named;
+  }
+
   /// Keeps [song], in place of any song with the same title on the same
   /// instrument.
   Future<void> save(TabSong song) async {

@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math' as math;
 
 import '../models/band_chart.dart';
 import '../models/instrument.dart';
@@ -163,6 +164,23 @@ List<int> laneSteps(List<LanePiece> lane, {required int tempoBpm}) {
   return starts;
 }
 
+/// [lane] with a rest on the end that takes it up to its next bar
+/// line. A lane that already ends on one comes back as it is.
+///
+/// Whole bars put on the end of a lane have to start on a bar line, or
+/// every one of them is heard off the beat.
+List<LanePiece> toBarLine(
+  List<LanePiece> lane, {
+  required int tempoBpm,
+  required int beatsPerBar,
+}) {
+  final barSteps = beatsPerBar * laneStepsPerBeat;
+  final over = laneSteps(lane, tempoBpm: tempoBpm).last % barSteps;
+  if (over == 0) return lane;
+  final stepMs = 60000 / tempoBpm / laneStepsPerBeat;
+  return [...lane, LaneRest(durationMs: ((barSteps - over) * stepMs).round())];
+}
+
 /// The lane as a song. Pieces sit end to end, after a short lead so the
 /// first shape is visible before the playhead reaches it. The gap before
 /// the next attack is this piece's duration, so a longer ring pushes the
@@ -235,15 +253,21 @@ List<LanePiece>? laneFromSong(TabSong song) {
   }
   final times = byTime.keys.toList();
   final lane = <LanePiece>[];
-  // Where the lane has got to. It starts after the lead.
-  var at = chordLeadMs;
+  // Where the lane has got to. A built song starts after the lead. A
+  // song from anywhere else starts at its first bar line.
+  var at = song.bars.isEmpty ? chordLeadMs : song.bars.first.startMs;
+  // The last note has no next note to run up to, so the end of the
+  // last bar stands in for one.
+  final endMs = song.bars.isEmpty ? 0 : song.bars.last.endMs;
   for (var i = 0; i < times.length; i++) {
     final notes = byTime[times[i]]!;
     if (times[i] - at >= laneMinMs) {
       lane.add(LaneRest(durationMs: times[i] - at));
     }
     final sounds = notes.first.durationMs;
-    final gap = i + 1 < times.length ? times[i + 1] - times[i] : sounds;
+    final gap = i + 1 < times.length
+        ? times[i + 1] - times[i]
+        : math.max(sounds, endMs - times[i]);
     // Riff text gives every note 85% of its length, so that much air
     // is how the note was written and not a rest someone asked for.
     final isWrittenAir = (gap * 0.85 - sounds).abs() <= 1;

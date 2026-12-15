@@ -51,6 +51,18 @@ class TabSong {
     return end;
   }
 
+  /// This song under another name.
+  TabSong withTitle(String title) {
+    return TabSong(
+      title: title,
+      tempoBpm: tempoBpm,
+      notes: notes,
+      instrument: instrument,
+      bars: bars,
+      band: band,
+    );
+  }
+
   /// This song with bars of four beats at its one tempo, from zero
   /// through the last note.
   ///

@@ -97,6 +97,23 @@ Noticed and not changed: on the Techniques page, Doubles and Power put the same 
 - **Supabase's advisor has two notes, both meant.** `generations` has row security and no rule, which is the point: nothing reads it directly. And a signed-in player can run the three functions, which is how the count is reached at all.
 - **Not checked by me.** A real generation. That needs the three settings on Vercel and a login, and both are the owner's.
 
+### Create is open in the download
+
+- **No more Soon.** Create opens in every build. Every area is built now, so `AppArea.readyFor` and the dim "SOON" code in the rail and on Home's cards are gone.
+- **It needs a login.** Signed out, the page says so and has a Sign in button that opens the same dialog as the rail's chip. Signed in, it says how many generations are left this month.
+- **A Song kind,** at 16 or 32 bars. A lick, a riff, and an exercise stay at 2, 4, or 8.
+- **The no-copy paragraph is gone.** The prompt used to tell the AI never to copy a named song. By the owner's decision that is not the app's to police. The prompt now carries the player's words exactly as typed (`playerLine`) and adds one line: if the AI will not write it, it replies `DECLINED` and its reason. The site already turns that into the reason shown as written, with the generation given back.
+- **Continue.** In Create, under "With the open song", Continue sends the last eight bars of the song on the stage, with the chords under them, and asks for the next bars at the length and level the form shows. The result is a new song, `<name>, continued`. In Build, a Continue button beside Save asks for four bars and puts them on the end of the lane. A button that cannot be used is dim, and hovering says why: not signed in, no bar lines, or not in four beats.
+- **Everything the AI writes is kept.** It is named for what was asked ("Riff in E"), given the first free number when that name is taken ("Riff in E 2"), saved to the Library, and sent to the account like any other song. `LibraryStore.withFreeTitle` picks the name.
+- **Where it lives.** `lib/music/song_assist.dart` is everything the AI does with a song that already exists. `askTwice` in `create_riff.dart` is "ask, check, ask once more", written once for every kind of request. The shell's `_askAi` sends one request at a time and keeps a refusal in words. The Create form now only holds the choices.
+- **Three things worth knowing in the code.**
+  - Two charts cannot be joined as written. A chart shorter than its song starts over, so `E5 | A5` under three bars is really `E5 | A5 | E5`. `chartBars` writes a chart out bar by bar first, and `joined` joins those. Otherwise the new chords start a bar early.
+  - Bars put on the end of a lane have to start on a bar line. `toBarLine` adds the rest that reaches it. A lane that stopped halfway through a bar would otherwise have every new note off the beat.
+  - `laneFromSong` assumed a song starts half a second in, which is true of a song built on the lane and of nothing else. It now starts at the song's first bar line, and the last note runs to the last bar line. A song from Create can now be edited in Build with its opening rest the right length.
+- **A test rewritten, as the plan said.** `the prompt forbids copying a named song` in `test/create_riff_test.dart` checked for the paragraph that was removed. It is now `the prompt carries the player's words as typed, and the AI can decline`.
+- **Tests.** `test/song_assist_test.dart` (the continue prompt, joining, the lane) and `test/create_page_test.dart` (signed out, a kept result, a second one numbered, a Song, a refusal shown as written, Continue in Create and in Build). All with canned replies and made-up music.
+- **Not checked by me.** What a real reply sounds like, and whether a continuation follows on well. That needs ears.
+
 ## 2026-12-14 — Bass is offered again
 
 The owner has a bass again. `offeredInstruments` in `lib/models/instrument.dart` holds bass and guitar, which is the list that decides what can be chosen. A first launch with nothing saved asks Guitar or Bass. The switch is back on the rail. A Guitar Pro bass part, seen while guitar is selected, says to switch to Bass to play it. A saved choice of guitar stays guitar, and a saved choice of bass opens as bass again.

@@ -1,29 +1,49 @@
 import 'package:flutter/material.dart';
 
 import '../../models/band_chart.dart';
-import '../../models/instrument.dart';
 import '../../models/tab_song.dart';
 import '../../music/create_riff.dart';
+import '../../music/song_assist.dart';
 import '../../music/song_level.dart';
 import '../../music/technique_line.dart';
 import '../../theme/riffster_theme.dart';
 import '../practice/practice_chip.dart';
+import 'assist_button.dart';
 
-/// The request, and the answer once it can be played.
+/// What to ask the AI for: something new, or something done with the
+/// song that is open.
 ///
-/// [send] is how the words leave the machine. A test passes its own,
-/// so this widget never decides to open a connection.
+/// The form only holds the choices. Whoever owns it sends the request,
+/// so this widget never decides to open a connection, and it is told
+/// how that went through [busy] and [message].
 class CreateForm extends StatefulWidget {
   const CreateForm({
     super.key,
-    required this.instrument,
-    required this.send,
-    required this.onSong,
+    required this.openSong,
+    required this.signedIn,
+    required this.left,
+    required this.busy,
+    required this.message,
+    required this.onSignIn,
+    required this.onMake,
+    required this.onAssist,
   });
 
-  final Instrument instrument;
-  final CreateSend send;
-  final ValueChanged<TabSong> onSong;
+  /// The song on the stage, which the assists work on.
+  final TabSong openSong;
+  final bool signedIn;
+
+  /// Generations left this month, or null when that is not known.
+  final int? left;
+
+  /// True while the AI is writing.
+  final bool busy;
+
+  /// Why the last request came back with nothing, or null.
+  final String? message;
+  final VoidCallback onSignIn;
+  final ValueChanged<CreateAsk> onMake;
+  final void Function(SongAssist assist, AssistAsk ask) onAssist;
 
   @override
   State<CreateForm> createState() => _CreateFormState();
@@ -38,12 +58,9 @@ class _CreateFormState extends State<CreateForm> {
   var _feel = BandFeel.rock;
   final _techniques = <TechniqueKind>{};
   final _words = TextEditingController();
-  var _busy = false;
-  String? _message;
 
   static const _keys = ['C', 'G', 'D', 'A', 'E', 'Am', 'Em'];
   static const _tempos = [80, 100, 120];
-  static const _barChoices = [2, 4, 8];
 
   @override
   void dispose() {
@@ -51,42 +68,40 @@ class _CreateFormState extends State<CreateForm> {
     super.dispose();
   }
 
-  Future<void> _make() async {
+  void _chooseKind(CreateKind kind) {
     setState(() {
-      _busy = true;
-      _message = null;
+      _kind = kind;
+      // A song and a riff come in different lengths.
+      if (!kind.barChoices.contains(_bars)) _bars = kind.barChoices.first;
     });
-    try {
-      final checked = await askForRiff(
-        send: widget.send,
-        instrument: widget.instrument,
-        ask: CreateAsk(
-          kind: _kind,
-          keyName: _keyName,
-          tempoBpm: _tempo,
-          level: _level,
-          bars: _bars,
-          feel: _feel,
-          techniques: {..._techniques},
-          words: _words.text,
-        ),
-      );
-      if (!mounted) return;
-      final song = checked.song;
-      if (song != null) {
-        widget.onSong(song);
-        return;
-      }
-      setState(() => _message = checked.problem);
-    } on CreateFailure catch (error) {
-      if (mounted) setState(() => _message = error.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  }
+
+  void _make() {
+    widget.onMake(
+      CreateAsk(
+        kind: _kind,
+        keyName: _keyName,
+        tempoBpm: _tempo,
+        level: _level,
+        bars: _bars,
+        feel: _feel,
+        techniques: {..._techniques},
+        words: _words.text,
+      ),
+    );
+  }
+
+  /// Why nothing can be asked for right now, or null when it can.
+  String? get _blocked {
+    if (!widget.signedIn) return 'Sign in to use this.';
+    if (widget.busy) return 'The AI is writing.';
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final message = widget.message;
+    final song = widget.openSong;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 28),
       child: Column(
@@ -95,9 +110,12 @@ class _CreateFormState extends State<CreateForm> {
           Text('Create', style: RiffText.title),
           const SizedBox(height: 8),
           const Text(
-            'An original line, placed on the neck and played with the band. A debug build only.',
+            'The AI writes it, and it is placed on the neck and played '
+            'with the band. Each one costs one generation.',
             style: RiffText.label,
           ),
+          const SizedBox(height: 10),
+          _accountLine(),
           const SizedBox(height: 16),
           _chips('KIND', [
             for (final kind in CreateKind.values)
@@ -105,7 +123,7 @@ class _CreateFormState extends State<CreateForm> {
                 key: Key('create-${kind.name}'),
                 label: kind.label,
                 selected: kind == _kind,
-                onTap: () => setState(() => _kind = kind),
+                onTap: () => _chooseKind(kind),
               ),
           ]),
           _chips('KEY', [
@@ -136,7 +154,7 @@ class _CreateFormState extends State<CreateForm> {
               ),
           ]),
           _chips('BARS', [
-            for (final bars in _barChoices)
+            for (final bars in _kind.barChoices)
               PracticeChip(
                 key: Key('create-bars-$bars'),
                 label: '$bars',
@@ -177,19 +195,71 @@ class _CreateFormState extends State<CreateForm> {
           const SizedBox(height: 16),
           FilledButton(
             key: const Key('create-make'),
-            onPressed: _busy ? null : _make,
-            child: Text(_busy ? 'Writing…' : 'Make'),
+            onPressed: _blocked == null ? _make : null,
+            child: Text(widget.busy ? 'Writing…' : 'Make'),
           ),
-          if (_message != null) ...[
-            const SizedBox(height: 12),
+          const SizedBox(height: 22),
+          const Text('WITH THE OPEN SONG', style: RiffText.caption),
+          const SizedBox(height: 6),
+          Text(
+            song.title,
+            key: const Key('create-open-song'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: RiffText.body,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final assist in SongAssist.values)
+                AssistButton(
+                  assist: assist,
+                  blocked: _blocked ?? whyNot(assist, song),
+                  onPressed: () => widget.onAssist(
+                    assist,
+                    AssistAsk(song: song, level: _level, bars: _bars),
+                  ),
+                ),
+            ],
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 14),
             Text(
-              _message!,
+              message,
               key: const Key('create-message'),
               style: RiffText.label,
             ),
           ],
         ],
       ),
+    );
+  }
+
+  /// Who is paying for this: a way to sign in, or what the login has
+  /// left.
+  Widget _accountLine() {
+    if (!widget.signedIn) {
+      return Row(
+        children: [
+          const Text('Sign in to use Create.', style: RiffText.label),
+          const SizedBox(width: 12),
+          OutlinedButton(
+            key: const Key('create-sign-in'),
+            onPressed: widget.onSignIn,
+            child: const Text('Sign in'),
+          ),
+        ],
+      );
+    }
+    final left = widget.left;
+    return Text(
+      left == null
+          ? 'Generations come back on the 1st of each month.'
+          : '$left ${left == 1 ? 'generation' : 'generations'} left this month.',
+      key: const Key('create-left'),
+      style: RiffText.label,
     );
   }
 

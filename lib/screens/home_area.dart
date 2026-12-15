@@ -63,7 +63,8 @@ class HomeArea extends StatelessWidget {
                   'the song.'
             : 'Tap out a bass line or drop in a pattern, add a band, and '
                   'keep the song.',
-      AppArea.create => 'Describe a riff and get an original one to learn.',
+      AppArea.create =>
+        'Describe a riff or a song, and the AI writes it for you to play.',
       AppArea.home || AppArea.library => '',
     };
   }
@@ -150,7 +151,6 @@ class HomeArea extends StatelessWidget {
                     child: _Door(
                       area: door,
                       blurb: _blurb(door, instrument),
-                      ready: door.readyFor(instrument),
                       // The song on the stage is one press away above,
                       // so this door goes straight to choosing a file.
                       onTap: door == AppArea.songs
@@ -168,52 +168,25 @@ class HomeArea extends StatelessWidget {
   }
 }
 
-/// One of the four ways in. A door that is not built yet is dim, says
-/// so, and does not lift.
+/// One of the four ways in.
 class _Door extends StatelessWidget {
-  const _Door({
-    required this.area,
-    required this.blurb,
-    required this.ready,
-    required this.onTap,
-  });
+  const _Door({required this.area, required this.blurb, required this.onTap});
 
   final AppArea area;
   final String blurb;
-  final bool ready;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return LiftCard(
       key: Key('door-${area.name}'),
-      onTap: ready ? onTap : null,
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                area.icon,
-                size: 24,
-                color: ready ? RiffColors.gold : RiffColors.faint,
-              ),
-              const Spacer(),
-              if (!ready)
-                Text(
-                  'SOON',
-                  style: RiffText.caption.copyWith(color: RiffColors.faint),
-                ),
-            ],
-          ),
+          Icon(area.icon, size: 24, color: RiffColors.gold),
           const SizedBox(height: 18),
-          Text(
-            area.label,
-            style: RiffText.title.copyWith(
-              fontSize: 28,
-              color: ready ? RiffColors.cream : RiffColors.quiet,
-            ),
-          ),
+          Text(area.label, style: RiffText.title.copyWith(fontSize: 28)),
           const SizedBox(height: 6),
           Text(blurb, style: RiffText.label),
         ],

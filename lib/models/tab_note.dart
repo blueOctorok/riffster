@@ -37,6 +37,19 @@ class TabNote {
   /// leave this empty, and they play exactly as they did.
   final Technique? technique;
 
+  /// This note, [ms] later.
+  TabNote laterBy(int ms) {
+    return TabNote(
+      timeMs: timeMs + ms,
+      string: string,
+      fret: fret,
+      durationMs: durationMs,
+      midi: midi,
+      finger: finger,
+      technique: technique,
+    );
+  }
+
   TabNote withFinger(FrettingFinger finger) {
     return TabNote(
       timeMs: timeMs,

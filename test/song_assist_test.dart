@@ -1,0 +1,222 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:riffster/models/band_chart.dart';
+import 'package:riffster/models/instrument.dart';
+import 'package:riffster/models/tab_song.dart';
+import 'package:riffster/music/chord_lane.dart';
+import 'package:riffster/music/create_riff.dart';
+import 'package:riffster/music/lane_draft.dart';
+import 'package:riffster/music/song_assist.dart';
+import 'package:riffster/music/song_level.dart';
+
+/// A made-up song from a reply, the way Create makes one.
+TabSong _song(
+  String riff, {
+  String chords = 'E5 | A5',
+  Instrument instrument = Instrument.guitar,
+  int tempoBpm = 100,
+}) {
+  return checkCreateReply(
+    'FEEL funk\nCHORDS $chords\nRIFF\n$riff',
+    instrument: instrument,
+    tempoBpm: tempoBpm,
+    level: SongLevel.hard,
+    title: 'Made up',
+  ).song!;
+}
+
+/// Ten bars, each a different note, so a bar can be told by its text.
+const _tenBars =
+    'C3:4 | D3:4 | E3:4 | F3:4 | G3:4 | A3:4 | B3:4 | C4:4 | D4:4 | E4:4';
+
+void main() {
+  test('Continue sends the last eight bars, and the chords under them', () {
+    final song = _song(_tenBars);
+    final prompt = continuePrompt(song, bars: 4, level: SongLevel.medium);
+
+    expect(prompt, contains('Write the next 4 bars of this guitar line.'));
+    expect(prompt, contains('Tempo 100. Medium level. 4 bars of 4 beats.'));
+    expect(prompt, contains('6-string guitar'));
+    expect(
+      prompt,
+      contains(
+        'The last 8 bars so far:\n'
+        'E3:4 | F3:4 | G3:4 | A3:4 | B3:4 | C4:4 | D4:4 | E4:4\n',
+      ),
+    );
+    // The first two bars are not sent.
+    expect(prompt, isNot(contains('C3:4 | D3:4')));
+    // The chart is two bars and starts over, so bar three is E5 again.
+    expect(
+      prompt,
+      contains(
+        'The band plays funk. The chords under those bars: '
+        'E5 | A5 | E5 | A5 | E5 | A5 | E5 | A5\n',
+      ),
+    );
+    expect(prompt, contains('FEEL funk'));
+    expect(prompt, contains('DECLINED'));
+  });
+
+  test('a short song is sent whole', () {
+    final prompt = continuePrompt(
+      _song('E2:4 | A2:4'),
+      bars: 2,
+      level: SongLevel.easy,
+    );
+    expect(prompt, contains('The last 2 bars so far:\nE2:4 | A2:4\n'));
+  });
+
+  test('new bars start where the song stops, with their own chords', () {
+    // Three bars over a two-bar chart: the third bar is E5 again.
+    final song = _song('E2:4 | A2:4 | E2:4');
+    final more = _song('D3:2 D3:2 | G3:4', chords: 'D5 | G5');
+    final whole = joined(song, more);
+
+    final barMs = 4 * 60000 ~/ 100;
+    expect(whole.bars, hasLength(5));
+    expect(whole.bars[3].startMs, 3 * barMs);
+    expect(whole.bars.last.endMs, 5 * barMs);
+    expect(whole.notes, hasLength(6));
+    expect(whole.notes[3].timeMs, 3 * barMs);
+    expect(whole.notes.last.timeMs, 4 * barMs);
+    // Joined as written, 'E5 | A5 | D5 | G5' would put D5 under bar
+    // three, a bar early.
+    expect(whole.band!.chords, 'E5 | A5 | E5 | D5 | G5');
+    expect(whole.band!.feel, BandFeel.funk);
+    expect(whole.tempoBpm, 100);
+  });
+
+  test('a song with no band is continued with no band', () {
+    final plain = _song('E2:4').withCommonTimeBars();
+    final alone = TabSong(
+      title: plain.title,
+      tempoBpm: plain.tempoBpm,
+      notes: plain.notes,
+      bars: plain.bars,
+    );
+    expect(joined(alone, _song('A2:4')).band, isNull);
+    expect(
+      continuePrompt(alone, bars: 2, level: SongLevel.easy),
+      isNot(contains('The band plays')),
+    );
+  });
+
+  test('Continue comes back as the song and its new bars, under a name of '
+      'its own', () async {
+    final song = _song('E2:4 | A2:4');
+    final requests = <CreateRequest>[];
+    final checked = await askForAssist(
+      assist: SongAssist.more,
+      ask: AssistAsk(song: song, level: SongLevel.easy, bars: 2),
+      send: (request) async {
+        requests.add(request);
+        return 'FEEL rock\nCHORDS D5 | G5\nRIFF\nD3:4 | G3:4';
+      },
+    );
+
+    expect(requests.single.prompt, contains('Write the next 2 bars'));
+    final made = checked.song!;
+    expect(made.title, 'Made up, continued');
+    expect(made.bars, hasLength(4));
+    expect(made.notes.map((note) => note.midi), [40, 45, 50, 55]);
+    // The song keeps the feel it had. The reply's is not used.
+    expect(made.band!.feel, BandFeel.funk);
+    // The song it was made from is left as it was.
+    expect(song.bars, hasLength(2));
+  });
+
+  test(
+    'a reply that cannot be played is asked for again, then refused',
+    () async {
+      var sent = 0;
+      final checked = await askForAssist(
+        assist: SongAssist.more,
+        ask: AssistAsk(song: _song('E2:4'), level: SongLevel.easy, bars: 2),
+        send: (request) async {
+          sent++;
+          // A hammer-on, at a level that is plain notes.
+          return 'FEEL rock\nCHORDS E5\nRIFF\nE2:2 G2:2@h';
+        },
+      );
+      expect(sent, 2);
+      expect(checked.song, isNull);
+      expect(
+        checked.problem,
+        'That one could not be played. Try a different request.',
+      );
+    },
+  );
+
+  test('a song that is not in four beats says why it cannot be continued', () {
+    expect(whyNot(SongAssist.more, _song('E2:4')), isNull);
+
+    final draft = LaneDraft(instrument: Instrument.bass);
+    expect(whyNot(SongAssist.more, draft.song), 'This song has no bar lines.');
+    draft
+      ..beatsPerBar = 3
+      ..addNote(4, 0);
+    expect(
+      whyNot(SongAssist.more, draft.song),
+      'This song is not in four beats.',
+    );
+  });
+
+  group('new bars on the lane', () {
+    test('a reply becomes lane pieces that fill its bars exactly', () {
+      // It opens on a rest and ends on one, which a lane built by hand
+      // never has to think about.
+      final more = _song('-:1 E2:1 G2:2 | A2:2 -:2', tempoBpm: 120);
+      final lane = toBarLine(
+        laneFromSong(more)!,
+        tempoBpm: 120,
+        beatsPerBar: 4,
+      );
+
+      expect(lane.first, isA<LaneRest>());
+      expect(lane.first.durationMs, 500);
+      expect(lane.last, isA<LaneRest>());
+      final steps = laneSteps(lane, tempoBpm: 120);
+      expect(steps.last, 2 * 4 * laneStepsPerBeat);
+
+      final back = songFromLane(lane, tempoBpm: 120);
+      expect(back.bars, hasLength(2));
+      // Each note is as far into the song as it was written.
+      expect(
+        [for (final note in back.notes) note.timeMs - back.bars.first.startMs],
+        [for (final note in more.notes) note.timeMs],
+      );
+    });
+
+    test('a lane that ends on a bar line is left as it is', () {
+      final lane = [LaneNote(string: 6, fret: 0, durationMs: 2000)];
+      expect(toBarLine(lane, tempoBpm: 120, beatsPerBar: 4), same(lane));
+      final padded = toBarLine(lane, tempoBpm: 120, beatsPerBar: 3);
+      expect(padded.last, isA<LaneRest>());
+      // Four beats played in bars of three: two more reach the line.
+      expect(padded.last.durationMs, 1000);
+    });
+
+    test('new bars start on a bar line, and the typed chords grow', () {
+      final draft = LaneDraft(instrument: Instrument.guitar)
+        ..tempoBpm = 120
+        ..feel = BandFeel.rock
+        ..typedChords = 'E5'
+        // Six beats: one bar and half of the next.
+        ..addNote(6, 0)
+        ..setDuration(0, 3000);
+      expect(draft.song.bars, hasLength(2));
+
+      final more = _song('A2:4 | D3:4', chords: 'A5 | D5', tempoBpm: 120);
+      draft.addBars(laneFromSong(more)!, chords: more.band!.chords);
+
+      final song = draft.song;
+      expect(song.bars, hasLength(4));
+      // The first new note is on the third bar line, not six beats in.
+      expect(song.notes[1].timeMs, song.bars[2].startMs);
+      expect(song.notes[2].timeMs, song.bars[3].startMs);
+      // 'E5' alone would have started over under the new bars.
+      expect(draft.chords, 'E5 | E5 | A5 | D5');
+      expect(song.band!.chords, 'E5 | E5 | A5 | D5');
+    });
+  });
+}

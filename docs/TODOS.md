@@ -119,9 +119,14 @@ Built 2026-12-14. The guitar chord book stays the guitar book.
 
 - [x] Request form: lick, riff, or exercise, key, tempo, level, length, feel, techniques, and a line about the sound. Debug build only, 2026-12-03. The download still says Soon.
 - [x] The reply is riff text plus a chord chart. The app places it, checks the bars, the neck, and the techniques, asks once more, then refuses in plain words.
-- [x] The key is `RIFFSTER_ANTHROPIC_KEY` on this machine, read in a debug build only. It is never in a release build.
-- [ ] Assists as droppable suggestions: continue, variation, easier, harder, a riff from the misses, a bass line under guitar chords.
-- [ ] A legal check on "inspired by" before money changes hands.
+- [x] The key was `RIFFSTER_ANTHROPIC_KEY` on this machine, read in a debug build only. Gone on 2026-12-14: the app has no key, and the site holds it.
+- [x] Create is open in the download, behind a login, with the generations left shown. Built 2026-12-14.
+- [x] A Song kind, 16 or 32 bars. Built 2026-12-14.
+- [x] Everything the AI writes gets its own name, numbered when taken, and is kept in the Library and with the account. Built 2026-12-14.
+- [x] Continue: for the open song in Create, and for the lane in Build. Built 2026-12-14.
+- [ ] The other assists: variation, easier, harder, a riff from the misses, a bass line under the chords.
+- [ ] The owner makes one of each kind on bass and on guitar and plays it. Needs ears.
+- [ ] A legal check on what the AI is asked to write, before checkout is built. The app no longer tells the AI what it may not write (decided 2026-12-14), so this is the gate on taking money.
 
 ### Stage 8: Paid
 
@@ -145,7 +150,7 @@ Next, as of 2026-12-03. This is the instrument the owner can play.
 - [x] Practice follows the instrument's tuning, and the Library ships the same songs one octave higher for guitar. Built 2026-12-03.
 - [x] Each shipped song is Hard, with Medium and Easy derived from it. A bend that comes off becomes the note it was bending to. The Library keeps a best score per level, and an older score file is the hard one. Built 2026-12-03. In the 4 December 2026 download.
 - [x] The neck in Build, frets 0 to 12, with single notes, rests, a tempo, and technique chips. The chord book is unchanged. Built 2026-12-03. In the 4 December 2026 download.
-- [x] Create, in a debug build. That is Stage 7. The download still says Soon.
+- [x] Create. That is Stage 7. Open in every build as of 2026-12-14.
 
 ## Done
 
@@ -242,7 +247,7 @@ Practice is the screen. Songwriting is how a new note list gets onto that screen
 Paid. Sign-in is part of this, because a song they paid to generate has to be there after they delete the app. The price is not settled.
 
 - [ ] The player describes the feel ("a song that sounds like this song"), names chords that must be in it, and picks beginner, intermediate, or advanced.
-- [ ] Claude returns an original note list in that feel. The staff plays it with the same chord names and finger colors as an imported song. The result is not a copy of the named song.
+- [x] Claude returns a note list in that feel. The staff plays it with the same finger colors as an imported song. Built 2026-12-14. What may be asked for is between the player and the AI: the app sends the words as typed, and a decline is shown as written and costs nothing.
 - [x] The Windows app calls `riffster.xyz`, and that site holds the Anthropic key. Built 2026-12-14. The key is not in the app.
 - [ ] The site checks the purchase on the account, and a purchase on either platform covers the other. Waits for checkout and for iOS.
 

@@ -50,6 +50,16 @@ class BandChart {
   final bool bassPlaysTheLine;
 }
 
+/// [chords] written out for [count] bars, one entry a bar. A chart
+/// shorter than that starts over, the way the band reads it.
+///
+/// Joining two songs needs this: the second song's chords have to start
+/// where the first song ends, and not where its chart happens to stop.
+List<String> chartBars(String chords, int count) {
+  final bars = [for (final bar in chords.split('|')) bar.trim()];
+  return [for (var bar = 0; bar < count; bar++) bars[bar % bars.length]];
+}
+
 /// The guitar part the player has taken. The band plays the other one.
 enum BandSeat {
   rhythm(label: 'Rhythm'),

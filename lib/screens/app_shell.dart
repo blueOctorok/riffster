@@ -25,11 +25,13 @@ import '../models/tab_song.dart';
 import '../music/band.dart';
 import '../music/chord_course.dart';
 import '../music/chord_lane.dart';
+import '../music/create_riff.dart';
 import '../music/drill_line.dart';
 import '../music/find_note.dart';
 import '../music/instrument_rule.dart';
 import '../music/lane_draft.dart';
 import '../music/scale_line.dart';
+import '../music/song_assist.dart';
 import '../music/song_level.dart';
 import '../music/technique_line.dart';
 import '../music/practice_run.dart';
@@ -37,6 +39,7 @@ import '../theme/neck_theme.dart';
 import '../theme/riffster_theme.dart';
 import '../widgets/build/build_panel.dart';
 import '../widgets/account_dialog.dart';
+import '../widgets/create/assist_button.dart';
 import '../widgets/create/create_form.dart';
 import '../widgets/open_menu.dart';
 import '../widgets/paste_tab_dialog.dart';
@@ -170,6 +173,12 @@ class _AppShellState extends State<AppShell>
   var _inputOpen = false;
   var _opening = false;
 
+  /// True while the AI is writing. One request goes out at a time.
+  var _aiBusy = false;
+
+  /// Why the last request to the AI came back with nothing.
+  String? _aiMessage;
+
   /// The bars the song's loop covers, counted from zero. A null end
   /// means the last bar, whatever song is loaded.
   var _loopFromBar = 0;
@@ -247,9 +256,12 @@ class _AppShellState extends State<AppShell>
       run.addListener(_syncBand);
     }
     widget.account.addListener(_onAccount);
+    widget.create.addListener(_onGenerationsLeft);
     // Whoever was signed in last time is signed in already, so their
-    // songs are fetched as the app opens.
+    // songs are fetched as the app opens, and so is what they have
+    // left to spend in Create.
     unawaited(_syncSongs());
+    unawaited(widget.create.refreshLeft());
     // Widget tests must not open the microphone or the speaker.
     if (Platform.environment.containsKey('FLUTTER_TEST')) return;
     // A recording that will not load leaves the band silent. The stage
@@ -284,6 +296,95 @@ class _AppShellState extends State<AppShell>
     if (!mounted) return;
     setState(() {});
     unawaited(_syncSongs());
+    unawaited(widget.create.refreshLeft());
+  }
+
+  /// Create shows how many generations are left.
+  void _onGenerationsLeft() {
+    if (mounted) setState(() {});
+  }
+
+  /// Why the AI cannot be asked right now, or null when it can.
+  String? get _aiBlocked {
+    if (widget.account.email == null) return 'Sign in to use this.';
+    if (_aiBusy) return 'The AI is writing.';
+    return null;
+  }
+
+  /// Asks the AI for something and hands [then] the song it wrote. A
+  /// refusal is kept in words, for Create to show. Build has no line
+  /// for it, so there it comes up from the bottom.
+  Future<void> _askAi(
+    Future<CheckedRiff> Function() ask,
+    void Function(TabSong song) then,
+  ) async {
+    if (_aiBlocked != null) return;
+    setState(() {
+      _aiBusy = true;
+      _aiMessage = null;
+    });
+    String? problem;
+    try {
+      final checked = await ask();
+      if (!mounted) return;
+      final song = checked.song;
+      if (song != null) then(song);
+      problem = checked.problem;
+    } on CreateFailure catch (error) {
+      problem = error.message;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _aiBusy = false;
+          _aiMessage = problem;
+        });
+        if (problem != null && _building) _say(problem);
+      }
+    }
+  }
+
+  void _say(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Puts a song the AI wrote on the stage and in the Library, under a
+  /// name no other song has, so it replaces nothing.
+  void _openCreated(TabSong created) {
+    final song = _library.withFreeTitle(created);
+    if (!_openSong(song)) return;
+    _keep(song);
+    _go(AppArea.songs);
+  }
+
+  /// Asks for four more bars and puts them on the end of the lane.
+  Future<void> _continueLane() {
+    final asked = _draft.song;
+    return _askAi(
+      () => askForMoreBars(
+        send: widget.create.send,
+        song: asked,
+        bars: 4,
+        // Build has every technique, so the AI may use any.
+        level: SongLevel.hard,
+      ),
+      (more) {
+        final lane = laneFromSong(more);
+        final chords = more.band?.chords;
+        // The reply was written for the lane as it was when it was
+        // asked for. On another instrument or at another tempo its
+        // notes would land in the wrong place.
+        final stillFits =
+            _draft.instrument == asked.instrument &&
+            _draft.tempoBpm == asked.tempoBpm &&
+            whyNot(SongAssist.more, _draft.song) == null;
+        if (lane == null || chords == null || !stillFits) {
+          _say('The lane changed while the AI was writing. Nothing was added.');
+          return;
+        }
+        _draft.addBars(lane, chords: chords);
+      },
+    );
   }
 
   /// Sends the account what it has not seen and fetches what this
@@ -315,6 +416,7 @@ class _AppShellState extends State<AppShell>
   @override
   void dispose() {
     widget.account.removeListener(_onAccount);
+    widget.create.removeListener(_onGenerationsLeft);
     _store.flush();
     _guitarWatch?.cancel();
     _ticker.dispose();
@@ -601,8 +703,7 @@ class _AppShellState extends State<AppShell>
       playing: _songRun.song.instrument,
     );
     if (problem == null) return true;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(problem)));
+    _say(problem);
     return false;
   }
 
@@ -643,13 +744,11 @@ class _AppShellState extends State<AppShell>
       }
     } catch (error) {
       if (!mounted) return;
-      final message = switch (error) {
+      _say(switch (error) {
         FormatException(:final message) => message,
         StateError(:final message) => message,
         _ => 'Could not read that file.',
-      };
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      });
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -828,13 +927,7 @@ class _AppShellState extends State<AppShell>
                           child: switch (_area) {
                             AppArea.home => _home(),
                             AppArea.library => _libraryPage(),
-                            AppArea.create => CreateForm(
-                              instrument: _songRun.song.instrument,
-                              send: widget.create.send,
-                              onSong: (song) {
-                                if (_openSong(song)) _go(AppArea.songs);
-                              },
-                            ),
+                            AppArea.create => _createPage(),
                             _ => _stagePage(),
                           },
                         ),
@@ -905,6 +998,31 @@ class _AppShellState extends State<AppShell>
       onStage: () => _go(AppArea.songs),
       onOpenFile: _opening ? null : _open,
       onArea: _go,
+    );
+  }
+
+  Widget _createPage() {
+    final send = widget.create.send;
+    return CreateForm(
+      // The song as it was loaded, whatever level the stage shows.
+      openSong: _hardSong,
+      signedIn: widget.account.email != null,
+      left: widget.create.left,
+      busy: _aiBusy,
+      message: _aiMessage,
+      onSignIn: () => showAccountDialog(context, widget.account),
+      onMake: (ask) => _askAi(
+        () => askForRiff(
+          send: send,
+          ask: ask,
+          instrument: _songRun.song.instrument,
+        ),
+        _openCreated,
+      ),
+      onAssist: (assist, ask) => _askAi(
+        () => askForAssist(send: send, assist: assist, ask: ask),
+        _openCreated,
+      ),
     );
   }
 
@@ -1085,6 +1203,13 @@ class _AppShellState extends State<AppShell>
               draft: _draft,
               saved: identical(_savedLane, _draft.song),
               onSave: _saveLane,
+              actions: [
+                AssistButton(
+                  assist: SongAssist.more,
+                  blocked: _aiBlocked ?? whyNot(SongAssist.more, _draft.song),
+                  onPressed: _continueLane,
+                ),
+              ],
             ),
           _stage(run),
           const SizedBox(height: 16),
