@@ -20,6 +20,7 @@ class CreateForm extends StatefulWidget {
   const CreateForm({
     super.key,
     required this.openSong,
+    required this.missedBars,
     required this.signedIn,
     required this.left,
     required this.busy,
@@ -31,6 +32,9 @@ class CreateForm extends StatefulWidget {
 
   /// The song on the stage, which the assists work on.
   final TabSong openSong;
+
+  /// The bars of [openSong] with a miss in the last run, from zero.
+  final List<int> missedBars;
   final bool signedIn;
 
   /// Generations left this month, or null when that is not known.
@@ -102,6 +106,12 @@ class _CreateFormState extends State<CreateForm> {
   Widget build(BuildContext context) {
     final message = widget.message;
     final song = widget.openSong;
+    final ask = AssistAsk(
+      song: song,
+      level: _level,
+      bars: _bars,
+      missedBars: widget.missedBars,
+    );
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 28),
       child: Column(
@@ -216,11 +226,8 @@ class _CreateFormState extends State<CreateForm> {
               for (final assist in SongAssist.values)
                 AssistButton(
                   assist: assist,
-                  blocked: _blocked ?? whyNot(assist, song),
-                  onPressed: () => widget.onAssist(
-                    assist,
-                    AssistAsk(song: song, level: _level, bars: _bars),
-                  ),
+                  blocked: _blocked ?? whyNot(assist, ask),
+                  onPressed: () => widget.onAssist(assist, ask),
                 ),
             ],
           ),

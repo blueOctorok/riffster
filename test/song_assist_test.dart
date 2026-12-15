@@ -25,6 +25,34 @@ TabSong _song(
   ).song!;
 }
 
+/// [song] as the Create form would ask about it.
+AssistAsk _about(
+  TabSong song, {
+  SongLevel level = SongLevel.medium,
+  List<int> missedBars = const [],
+}) {
+  return AssistAsk(song: song, level: level, bars: 4, missedBars: missedBars);
+}
+
+/// Sends [assist] with one canned reply, and hands back the prompt
+/// that went out with what came back.
+Future<(String prompt, CheckedRiff checked)> _asked(
+  SongAssist assist,
+  AssistAsk ask,
+  String reply,
+) async {
+  final prompts = <String>[];
+  final checked = await askForAssist(
+    assist: assist,
+    ask: ask,
+    send: (request) async {
+      prompts.add(request.prompt);
+      return reply;
+    },
+  );
+  return (prompts.first, checked);
+}
+
 /// Ten bars, each a different note, so a bar can be told by its text.
 const _tenBars =
     'C3:4 | D3:4 | E3:4 | F3:4 | G3:4 | A3:4 | B3:4 | C4:4 | D4:4 | E4:4';
@@ -50,7 +78,7 @@ void main() {
     expect(
       prompt,
       contains(
-        'The band plays funk. The chords under those bars: '
+        'The band plays funk. Its chords, a bar at a time: '
         'E5 | A5 | E5 | A5 | E5 | A5 | E5 | A5\n',
       ),
     );
@@ -149,15 +177,18 @@ void main() {
   );
 
   test('a song that is not in four beats says why it cannot be continued', () {
-    expect(whyNot(SongAssist.more, _song('E2:4')), isNull);
+    expect(whyNot(SongAssist.more, _about(_song('E2:4'))), isNull);
 
     final draft = LaneDraft(instrument: Instrument.bass);
-    expect(whyNot(SongAssist.more, draft.song), 'This song has no bar lines.');
+    expect(
+      whyNot(SongAssist.more, _about(draft.song)),
+      'This song has no bar lines.',
+    );
     draft
       ..beatsPerBar = 3
       ..addNote(4, 0);
     expect(
-      whyNot(SongAssist.more, draft.song),
+      whyNot(SongAssist.more, _about(draft.song)),
       'This song is not in four beats.',
     );
   });
@@ -188,7 +219,7 @@ void main() {
         expect(
           prompt,
           contains(
-            'The band plays funk. The chords under those bars: E5 | A5\n',
+            'The band plays funk. Its chords, a bar at a time: E5 | A5\n',
           ),
         );
         expect(prompt, contains('The line:\n$busy\n'));
@@ -245,7 +276,7 @@ void main() {
     });
 
     test('is not offered for chords, a long song, or bars of three', () {
-      expect(whyNot(SongAssist.easier, _song(busy)), isNull);
+      expect(whyNot(SongAssist.easier, _about(_song(busy))), isNull);
 
       final chord = LaneDraft(instrument: Instrument.guitar)
         ..drop(
@@ -253,24 +284,208 @@ void main() {
           0,
         );
       expect(
-        whyNot(SongAssist.easier, chord.song),
+        whyNot(SongAssist.easier, _about(chord.song)),
         'This song has chords. The AI reads one note at a time.',
       );
 
       final long = _song([for (var bar = 0; bar < 33; bar++) 'E2:4'].join('|'));
       expect(
-        whyNot(SongAssist.easier, long),
+        whyNot(SongAssist.easier, _about(long)),
         'This song is longer than 32 bars.',
       );
       // It can still be continued, which only sends the last eight.
-      expect(whyNot(SongAssist.more, long), isNull);
+      expect(whyNot(SongAssist.more, _about(long)), isNull);
 
       final three = LaneDraft(instrument: Instrument.bass)
         ..beatsPerBar = 3
         ..addNote(4, 0);
       expect(
-        whyNot(SongAssist.easier, three.song),
+        whyNot(SongAssist.easier, _about(three.song)),
         'This song is not in four beats.',
+      );
+    });
+  });
+
+  group('Harder and Variation', () {
+    const plain = 'E2:4 | A2:4';
+    const withAHammer = 'FEEL rock\nCHORDS C\nRIFF\nE2:2 G2:2@h | A2:2 B2:2@~';
+
+    test(
+      'Harder is the same request with another sentence, held to Hard',
+      () async {
+        final (prompt, checked) = await _asked(
+          SongAssist.harder,
+          // The form says Easy. Harder does not listen to it.
+          _about(_song(plain), level: SongLevel.easy),
+          withAHammer,
+        );
+
+        expect(prompt, contains('harder to play'));
+        expect(prompt, contains('Tempo 100. Hard level. 2 bars of 4 beats.'));
+        expect(prompt, contains('The line:\n$plain\n'));
+        final made = checked.song!;
+        expect(made.title, 'Made up, harder');
+        expect(
+          made.notes.where((note) => note.technique != null),
+          hasLength(2),
+        );
+        // Over the band the song already had.
+        expect(made.band!.chords, 'E5 | A5');
+      },
+    );
+
+    test('a variation is held to the level the form shows', () async {
+      final (prompt, kept) = await _asked(
+        SongAssist.variation,
+        _about(_song(plain), level: SongLevel.medium),
+        'FEEL rock\nCHORDS C\nRIFF\nE2:2 G2:2@h | A2:4',
+      );
+      expect(prompt, contains('Write a variation on this line.'));
+      expect(prompt, contains('Medium level.'));
+      expect(kept.song!.title, 'Made up, variation');
+
+      // A vibrato is past Medium, so the same request refuses it.
+      final (_, refused) = await _asked(
+        SongAssist.variation,
+        _about(_song(plain), level: SongLevel.medium),
+        withAHammer,
+      );
+      expect(refused.song, isNull);
+    });
+
+    test('they have the limits Easier has', () {
+      final long = _song([for (var bar = 0; bar < 33; bar++) 'E2:4'].join('|'));
+      for (final assist in [SongAssist.harder, SongAssist.variation]) {
+        expect(whyNot(assist, _about(_song(plain))), isNull);
+        expect(
+          whyNot(assist, _about(long)),
+          'This song is longer than 32 bars.',
+        );
+      }
+    });
+  });
+
+  group('A riff from the misses', () {
+    const eightBars =
+        'FEEL rock\nCHORDS E5\nRIFF\n'
+        'E3:4 | F3:4 | E3:4 | F3:4 | E3:4 | F3:4 | E3:4 | F3:4';
+
+    test('sends only the missed bars, and asks for eight at the same '
+        'tempo', () async {
+      final song = _song(_tenBars, tempoBpm: 90);
+      final (prompt, checked) = await _asked(
+        SongAssist.misses,
+        _about(song, level: SongLevel.easy, missedBars: [2, 3, 7]),
+        eightBars,
+      );
+
+      expect(prompt, contains('Write a guitar exercise of 8 bars'));
+      expect(prompt, contains('Tempo 90. Easy level. 8 bars of 4 beats.'));
+      expect(prompt, contains('The bars:\nE3:4 | F3:4 | C4:4\n'));
+      // A bar that was played clean is not sent.
+      expect(prompt, isNot(contains('G3:4')));
+
+      final made = checked.song!;
+      expect(made.title, 'Made up, misses');
+      expect(made.bars, hasLength(8));
+      expect(made.tempoBpm, 90);
+      // It is a new piece, so the band is the one that came with it.
+      expect(made.band!.chords, 'E5');
+    });
+
+    test('an exercise that is not eight bars is refused', () async {
+      final (_, checked) = await _asked(
+        SongAssist.misses,
+        _about(_song(_tenBars), missedBars: [0]),
+        'FEEL rock\nCHORDS E5\nRIFF\nE3:4 | F3:4',
+      );
+      expect(checked.song, isNull);
+    });
+
+    test('is not offered until a run has missed something', () {
+      final song = _song(_tenBars);
+      expect(
+        whyNot(SongAssist.misses, _about(song)),
+        'Play the song through first. This is written from the bars you '
+        'miss.',
+      );
+      expect(whyNot(SongAssist.misses, _about(song, missedBars: [4])), isNull);
+    });
+
+    test('a run that missed everywhere sends its first sixteen bars', () {
+      final song = _song([for (var bar = 0; bar < 20; bar++) 'F2:4'].join('|'));
+      final prompt = missesPrompt(song, [
+        for (var bar = 0; bar < 20; bar++) bar,
+      ], SongLevel.easy);
+      expect('F2:4'.allMatches(prompt), hasLength(16));
+    });
+  });
+
+  group('A bass line under the chords', () {
+    TabSong bassSong() {
+      return _song(
+        'E1:4 | A1:4 | E1:4',
+        chords: 'Em | Am',
+        instrument: Instrument.bass,
+      );
+    }
+
+    test('sends the chart and not the line, and comes back the same '
+        'length', () async {
+      final (prompt, checked) = await _asked(
+        SongAssist.bassLine,
+        _about(bassSong(), level: SongLevel.easy),
+        'FEEL rock\nCHORDS C\nRIFF\nE1:2 G1:2 | A1:2 C2:2 | E1:4',
+      );
+
+      expect(prompt, contains('Write a bass line to play under these chords'));
+      expect(prompt, contains('4-string bass'));
+      expect(prompt, contains('Tempo 100. Easy level. 3 bars of 4 beats.'));
+      // The chart is two bars under three, so it is written out.
+      expect(
+        prompt,
+        contains(
+          'The band plays funk. Its chords, a bar at a time: Em | Am | Em\n',
+        ),
+      );
+      // The line that is there already is not sent.
+      expect(prompt, isNot(contains('E1:4')));
+
+      final made = checked.song!;
+      expect(made.title, 'Made up, bass line');
+      expect(made.instrument, Instrument.bass);
+      expect(made.bars, hasLength(3));
+      expect(made.notes, hasLength(5));
+      expect(made.band!.chords, 'Em | Am');
+      expect(made.band!.feel, BandFeel.funk);
+    });
+
+    test('a line of another length is refused', () async {
+      final (_, checked) = await _asked(
+        SongAssist.bassLine,
+        _about(bassSong()),
+        'FEEL rock\nCHORDS C\nRIFF\nE1:4 | A1:4',
+      );
+      expect(checked.song, isNull);
+    });
+
+    test('is for a bass, and for a song with a chart', () {
+      expect(whyNot(SongAssist.bassLine, _about(bassSong())), isNull);
+      expect(
+        whyNot(SongAssist.bassLine, _about(_song('E2:4'))),
+        'This one is for a bass.',
+      );
+      final bass = bassSong();
+      final noChart = TabSong(
+        title: bass.title,
+        tempoBpm: bass.tempoBpm,
+        instrument: bass.instrument,
+        notes: bass.notes,
+        bars: bass.bars,
+      );
+      expect(
+        whyNot(SongAssist.bassLine, _about(noChart)),
+        'This song has no chord chart.',
       );
     });
   });

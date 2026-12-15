@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riffster/data/library_item.dart';
 import 'package:riffster/data/library_store.dart';
+import 'package:riffster/models/instrument.dart';
 import 'package:riffster/music/create_riff.dart';
 import 'package:riffster/widgets/shell/app_area.dart';
 
@@ -256,6 +257,107 @@ void main() {
     await goTo(tester, AppArea.build);
     expect(stageOf(tester).run.song.notes, hasLength(2));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the assists sit in one row, and a dim one says why', (
+    tester,
+  ) async {
+    const exercise =
+        'FEEL rock\nCHORDS E5\nRIFF\n'
+        'E3:4 | F3:4 | E3:4 | F3:4 | E3:4 | F3:4 | E3:4 | F3:4';
+    final create = FakeCreate(replies: [exercise], left: 10);
+    await openApp(
+      tester,
+      area: AppArea.create,
+      account: FakeAccount(email: _email),
+      create: create,
+    );
+
+    expect(find.text('WITH THE OPEN SONG'), findsOneWidget);
+    for (final label in [
+      'Continue',
+      'Easier',
+      'Harder',
+      'Variation',
+      'From the misses',
+      'Bass line',
+    ]) {
+      expect(find.widgetWithText(OutlinedButton, label), findsOneWidget);
+    }
+    // The guitar warm-up ends on two notes at once.
+    for (final assist in ['easier', 'harder', 'variation']) {
+      expect(
+        _why(tester, assist),
+        'This song has chords. The AI reads one note at a time.',
+      );
+      expect(_canPress(tester, 'assist-$assist'), isFalse);
+    }
+    expect(_canPress(tester, 'assist-more'), isTrue);
+    // A guitar is in hand, and nothing has been played yet.
+    expect(_why(tester, 'bassLine'), 'This one is for a bass.');
+    expect(
+      _why(tester, 'misses'),
+      'Play the song through first. This is written from the bars you miss.',
+    );
+
+    // Let the song go by without playing a note.
+    await goTo(tester, AppArea.songs);
+    final run = stageOf(tester).run;
+    final warmUp = run.song;
+    run.play();
+    while (!run.finished) {
+      run.advance(const Duration(milliseconds: 10));
+    }
+    await tester.pumpAndSettle();
+    await goTo(tester, AppArea.create);
+
+    expect(_why(tester, 'misses'), isEmpty);
+    await press(tester, find.byKey(const Key('create-level-easy')));
+    await _pressAndWait(tester, 'assist-misses');
+
+    final song = stageOf(tester).run.song;
+    expect(song.title, '${warmUp.title}, misses');
+    expect(song.bars, hasLength(8));
+    expect(song.tempoBpm, warmUp.tempoBpm);
+    expect(
+      create.requests.single.prompt,
+      contains('Write a guitar exercise of 8 bars'),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a bass, a song with a chart can be given a new bass line', (
+    tester,
+  ) async {
+    final library = LibraryStore.inMemory();
+    final create = FakeCreate(
+      replies: [
+        'FEEL rock\nCHORDS Em | Am\nRIFF\nE1:4 | A1:4',
+        'FEEL rock\nCHORDS C\nRIFF\nE1:2 G1:2 | A1:2 C2:2',
+      ],
+      left: 10,
+    );
+    await openApp(
+      tester,
+      instrument: Instrument.bass,
+      area: AppArea.create,
+      library: library,
+      account: FakeAccount(email: _email),
+      create: create,
+    );
+    await _pressAndWait(tester, 'create-make');
+    await goTo(tester, AppArea.create);
+    expect(_why(tester, 'bassLine'), isEmpty);
+    await _pressAndWait(tester, 'assist-bassLine');
+
+    final song = stageOf(tester).run.song;
+    expect(song.title, 'Riff in E, bass line');
+    expect(song.instrument, Instrument.bass);
+    expect(song.notes, hasLength(4));
+    // The chords it was written under, not the ones in the reply.
+    expect(song.band!.chords, 'Em | Am');
+    expect(_yours(library), ['riff-in-e-bass', 'riff-in-e-bass-line-bass']);
+    expect(create.requests.last.prompt, isNot(contains('E1:4')));
   });
 
   testWidgets('Continue in Build puts the new bars on the end of the lane', (

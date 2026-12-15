@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../models/band_chart.dart';
+import '../models/instrument.dart';
 import '../models/tab_song.dart';
 import 'create_riff.dart';
 import 'riff_text.dart';
@@ -9,7 +10,11 @@ import 'song_level.dart';
 /// One thing the AI can do with a song that is already open.
 enum SongAssist {
   more(label: 'Continue', suffix: 'continued'),
-  easier(label: 'Easier', suffix: 'easier');
+  easier(label: 'Easier', suffix: 'easier'),
+  harder(label: 'Harder', suffix: 'harder'),
+  variation(label: 'Variation', suffix: 'variation'),
+  misses(label: 'From the misses', suffix: 'misses'),
+  bassLine(label: 'Bass line', suffix: 'bass line');
 
   const SongAssist({required this.label, required this.suffix});
 
@@ -26,6 +31,7 @@ class AssistAsk {
     required this.song,
     required this.level,
     required this.bars,
+    this.missedBars = const [],
   });
 
   final TabSong song;
@@ -33,14 +39,32 @@ class AssistAsk {
 
   /// How many bars to add, for an assist that adds any.
   final int bars;
+
+  /// The bars with a miss in the last run of [song], counted from zero.
+  final List<int> missedBars;
 }
 
-/// Why [assist] cannot be done with [song], in words for the player.
-/// Null when it can.
-String? whyNot(SongAssist assist, TabSong song) {
+/// Why [assist] cannot be done with what [ask] holds, in words for
+/// the player. Null when it can.
+String? whyNot(SongAssist assist, AssistAsk ask) {
+  final song = ask.song;
   return switch (assist) {
     SongAssist.more => _notInFour(song),
-    SongAssist.easier => _notInFour(song) ?? _notOneLine(song),
+    SongAssist.easier ||
+    SongAssist.harder ||
+    SongAssist.variation => _notInFour(song) ?? _notOneLine(song),
+    SongAssist.misses =>
+      _notInFour(song) ??
+          (ask.missedBars.isEmpty
+              ? 'Play the song through first. This is written from the '
+                    'bars you miss.'
+              : null),
+    SongAssist.bassLine =>
+      song.instrument != Instrument.bass
+          ? 'This one is for a bass.'
+          : song.band == null
+          ? 'This song has no chord chart.'
+          : _notInFour(song) ?? _tooLong(song),
   };
 }
 
@@ -59,7 +83,28 @@ Future<CheckedRiff> askForAssist({
       bars: ask.bars,
       level: ask.level,
     ).then((more) => _mapped(more, (more) => joined(song, more))),
+    // Easier and harder are held to the level they are named for. A
+    // variation is held to the level the form shows.
     SongAssist.easier => _askForRework(send, song, _easierAsk, SongLevel.easy),
+    SongAssist.harder => _askForRework(send, song, _harderAsk, SongLevel.hard),
+    SongAssist.variation => _askForRework(send, song, _variationAsk, ask.level),
+    SongAssist.misses => askTwice(
+      send: send,
+      prompt: missesPrompt(song, ask.missedBars, ask.level),
+      check: (reply) => checkCreateReply(
+        reply,
+        instrument: song.instrument,
+        tempoBpm: song.tempoBpm,
+        level: ask.level,
+        bars: _exerciseBars,
+      ),
+    ),
+    SongAssist.bassLine => _askOverTheBand(
+      send,
+      song,
+      bassLinePrompt(song, ask.level),
+      ask.level,
+    ),
   };
   return _mapped(
     checked,
@@ -121,6 +166,15 @@ const _easierAsk =
     'the ones that carry the tune and drop the ones between. Use no '
     'techniques.';
 
+const _harderAsk =
+    'Rewrite this line so it is harder to play. Add notes between the '
+    'ones that are there, and use techniques where they suit the line.';
+
+const _variationAsk =
+    'Write a variation on this line. Keep its shape, and where its '
+    'phrases start and end. Change the notes and the rhythm enough that '
+    'it is a new line to learn.';
+
 /// The words sent to the AI to write [song] again. [ask] is the one
 /// sentence that says how, and [level] is what the reply is held to.
 /// The whole line goes out, with what the band plays under it.
@@ -137,18 +191,69 @@ ${writeRiffText(song)}
 ${replyRules(level, feel: song.band?.feel)}''';
 }
 
-/// Asks for [song] written again. The reply has to be as many bars as
-/// the song, because it is played over the song's own band, which is
-/// carried over as it is.
+/// How long an exercise written from the misses is, in bars.
+const _exerciseBars = 8;
+
+/// The most missed bars that are sent. A run that missed everywhere
+/// has no trouble spot to drill, and its first few bars say enough.
+const _mostMissedBars = 16;
+
+/// The words sent to the AI to write an exercise on the bars of [song]
+/// that [missedBars] names, at the song's tempo.
+String missesPrompt(TabSong song, List<int> missedBars, SongLevel level) {
+  final name = song.instrument.label.toLowerCase();
+  final bars = [
+    for (final bar in missedBars.take(_mostMissedBars))
+      writeRiffText(song, fromBar: bar, toBar: bar),
+  ];
+  return '''
+Write a $name exercise of $_exerciseBars bars that drills the moves in the bars below. The player missed notes in each of them.
+${neckLine(song.instrument)}
+Tempo ${song.tempoBpm}. ${level.label} level. $_exerciseBars bars of 4 beats.
+The bars:
+${bars.join(' | ')}
+
+Take what is hard in those bars, the jumps, the string changes, and the rhythms, and repeat each one so it gets practised. Start plain and build up.
+
+${replyRules(level, feel: song.band?.feel)}''';
+}
+
+/// The words sent to the AI to write a bass line under [song]'s chart.
+/// Only the chart goes out. The line that is there is not sent.
+String bassLinePrompt(TabSong song, SongLevel level) {
+  final bars = song.bars.length;
+  return '''
+Write a bass line to play under these chords, one bar of bass for each bar of the chart.
+${neckLine(song.instrument)}
+Tempo ${song.tempoBpm}. ${level.label} level. $bars bars of 4 beats.
+${_bandLine(song, fromBar: 0)}
+Follow the chords. Land on the root when the chord changes, and move between chords with notes that lead to the next one.
+
+${replyRules(level, feel: song.band?.feel)}''';
+}
+
+/// Asks for [song] written again. [ask] is the sentence that says how.
 Future<CheckedRiff> _askForRework(
   CreateSend send,
   TabSong song,
   String ask,
   SongLevel level,
+) {
+  return _askOverTheBand(send, song, reworkPrompt(song, ask, level), level);
+}
+
+/// Asks for a line to play over [song]'s own band. The reply has to be
+/// as many bars as the song, and the band is carried over as it is.
+/// Whatever feel and chords the reply names are not used.
+Future<CheckedRiff> _askOverTheBand(
+  CreateSend send,
+  TabSong song,
+  String prompt,
+  SongLevel level,
 ) async {
   final checked = await askTwice(
     send: send,
-    prompt: reworkPrompt(song, ask, level),
+    prompt: prompt,
     check: (reply) => checkCreateReply(
       reply,
       instrument: song.instrument,
@@ -228,10 +333,12 @@ String? _notOneLine(TabSong song) {
       return 'This song has chords. The AI reads one note at a time.';
     }
   }
-  if (song.bars.length > _longestWhole) {
-    return 'This song is longer than $_longestWhole bars.';
-  }
-  return null;
+  return _tooLong(song);
+}
+
+String? _tooLong(TabSong song) {
+  if (song.bars.length <= _longestWhole) return null;
+  return 'This song is longer than $_longestWhole bars.';
 }
 
 /// The tempo of the last bar. A file can change tempo on the way, and
@@ -248,7 +355,7 @@ String _bandLine(TabSong song, {required int fromBar}) {
   if (band == null) return '';
   final chords = chartBars(band.chords, song.bars.length).sublist(fromBar);
   return 'The band plays ${band.feel.name}. '
-      'The chords under those bars: ${chords.join(' | ')}\n';
+      'Its chords, a bar at a time: ${chords.join(' | ')}\n';
 }
 
 CheckedRiff _mapped(CheckedRiff checked, TabSong Function(TabSong) make) {

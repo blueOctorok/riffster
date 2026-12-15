@@ -121,7 +121,19 @@ Noticed and not changed: on the Techniques page, Doubles and Power put the same 
 - **The result is its own song.** It opens on the stage as `<name>, easier`, with its own scores. The song it came from, or the lane, is left as it was. A lane with no name comes back as `Untitled, easier`.
 - **When it is not offered.** The button is dim, and says why, for a song with chords (riff text is one note at a time), a song longer than 32 bars, and a song that is not in four beats. An imported song that passes those is offered like any other.
 - **In the code.** `reworkPrompt` in `lib/music/song_assist.dart` takes the one sentence that says how to rewrite. Harder and Variation, next, are the same function with another sentence. The plan put it in `create_riff.dart`. It is in `song_assist.dart` with the rest of what is done to an open song.
-- **Tests.** Seven more in `test/song_assist_test.dart` and `test/create_page_test.dart`.
+- **Tests.** Six more in `test/song_assist_test.dart` and `test/create_page_test.dart`.
+
+### The other assists
+
+Create's row under "With the open song" now has six buttons: Continue, Easier, Harder, Variation, From the misses, Bass line. Each costs one generation, goes through `checkCreateReply`, and is kept as its own song for the same instrument. A button that cannot apply is dim, and hovering says why.
+
+- **Harder and Variation** are Easier with another sentence, through the same `reworkPrompt`. Harder is held to Hard, whatever the form shows. A variation is held to the level the form shows. Same limits as Easier, same band carried over, same length enforced.
+- **From the misses.** After a run with misses, the bars `missedBars()` names go out as riff text, and the AI is asked for an eight-bar exercise on those moves at the song's tempo. A reply that is not eight bars is refused. At most sixteen missed bars are sent. Until a run has missed something the button says "Play the song through first."
+- **Bass line.** On a bass, for a song with a chord chart. Only the chart goes out, written a bar at a time for the length of the song. A bass line of exactly that length comes back and is played over the same band. On guitar the button says "This one is for a bass."
+- **In the code.** Each is one value of `SongAssist`, one arm of `whyNot`, and one arm of `askForAssist`. The form builds its row from the enum, so it needed no change for the last four. `_askOverTheBand` is the shared half of the rework and the bass line: both write a line of the song's own length to play over the song's own band.
+- **Noticed.** The guitar warm-up ends on two notes at once, so Easier, Harder, and Variation are dim on it and say so. That is the rule working. They light up on anything that is one note at a time.
+- **Tests.** Twelve more: the prompt and the check for each assist, each reason a button is dim, and in the app itself a run with misses turning into an exercise, and a bass line on bass.
+- **Not checked by me.** Whether the exercise drills the right moves, and whether a bass line sits well under the band. Both need ears.
 
 ## 2026-12-14 — Bass is offered again
 

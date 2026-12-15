@@ -364,33 +364,36 @@ class _AppShellState extends State<AppShell>
   /// and opens what came back as a song of its own.
   Future<void> _assistLane(SongAssist assist) {
     if (assist == SongAssist.more) return _continueLane();
-    final lane = _draft.song;
+    final ask = _laneAsk;
     return _askAi(
-      () => askForAssist(
-        send: widget.create.send,
-        assist: assist,
-        ask: AssistAsk(
-          // A lane with no name is titled by its notes, such as
-          // "6:3 · 6:5", which is no name to build another on.
-          song: _draft.name.trim().isEmpty ? lane.withTitle('Untitled') : lane,
-          level: SongLevel.hard,
-          bars: 4,
-        ),
-      ),
+      () => askForAssist(send: widget.create.send, assist: assist, ask: ask),
       _openCreated,
+    );
+  }
+
+  /// The lane, as something to ask the AI about.
+  AssistAsk get _laneAsk {
+    final lane = _draft.song;
+    return AssistAsk(
+      // A lane with no name is titled by its notes, such as
+      // "6:3 · 6:5", which is no name to build another on.
+      song: _draft.name.trim().isEmpty ? lane.withTitle('Untitled') : lane,
+      // Build has every technique, so the AI may use any.
+      level: SongLevel.hard,
+      bars: 4,
     );
   }
 
   /// Asks for four more bars and puts them on the end of the lane.
   Future<void> _continueLane() {
-    final asked = _draft.song;
+    final ask = _laneAsk;
+    final asked = ask.song;
     return _askAi(
       () => askForMoreBars(
         send: widget.create.send,
         song: asked,
-        bars: 4,
-        // Build has every technique, so the AI may use any.
-        level: SongLevel.hard,
+        bars: ask.bars,
+        level: ask.level,
       ),
       (more) {
         final lane = laneFromSong(more);
@@ -401,7 +404,7 @@ class _AppShellState extends State<AppShell>
         final stillFits =
             _draft.instrument == asked.instrument &&
             _draft.tempoBpm == asked.tempoBpm &&
-            whyNot(SongAssist.more, _draft.song) == null;
+            whyNot(SongAssist.more, _laneAsk) == null;
         if (lane == null || chords == null || !stillFits) {
           _say('The lane changed while the AI was writing. Nothing was added.');
           return;
@@ -1030,6 +1033,9 @@ class _AppShellState extends State<AppShell>
     return CreateForm(
       // The song as it was loaded, whatever level the stage shows.
       openSong: _hardSong,
+      // Every level of a song has the same bars, so a bar missed at
+      // Easy is the same bar of the song as loaded.
+      missedBars: _songRun.missedBars(),
       signedIn: widget.account.email != null,
       left: widget.create.left,
       busy: _aiBusy,
@@ -1231,7 +1237,7 @@ class _AppShellState extends State<AppShell>
                 for (final assist in _laneAssists)
                   AssistButton(
                     assist: assist,
-                    blocked: _aiBlocked ?? whyNot(assist, _draft.song),
+                    blocked: _aiBlocked ?? whyNot(assist, _laneAsk),
                     onPressed: () => _assistLane(assist),
                   ),
               ],
